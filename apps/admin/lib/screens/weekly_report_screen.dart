@@ -1,0 +1,148 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:miaad_core/miaad_core.dart';
+
+import '../data/money.dart';
+import '../widgets/table_card.dart';
+
+/// Owner's weekly close: what came in, what goes back, what we owe the operator.
+class WeeklyReportScreen extends ConsumerWidget {
+  const WeeklyReportScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final report = ref.watch(weeklyReportProvider);
+    final days = operatingDays(report.weekStart);
+    final text = Theme.of(context).textTheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('الكشف الأسبوعي — ${arabicShortDate(days.first)} إلى ${arabicShortDate(days.last)}'),
+        actions: [
+          TextButton.icon(
+            key: const Key('copy-csv'),
+            icon: const Icon(Icons.table_view),
+            label: const Text('نسخ CSV'),
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: report.toCsv()));
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(const SnackBar(content: Text('اتنسخ — الصقه في Excel أو Google Sheets')));
+            },
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          Wrap(
+            spacing: 16,
+            runSpacing: 16,
+            children: [
+              _Stat('المحصّل', egp(report.collected)),
+              _Stat('مستحق المكتب', egp(report.operatorCost)),
+              _Stat('استردادات', egp(report.refundsPaidOut + report.refundsOutstanding)),
+              _Stat('الهامش قبل المصاريف الثابتة', egp(report.margin), highlight: true),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Text('التحصيل حسب طريقة الدفع', style: text.titleMedium),
+          const SizedBox(height: 8),
+          TableCard(
+            columns: const ['الطريقة', 'المبلغ', 'النسبة'],
+            flex: const [1.4, 1, 1],
+            rows: [
+              for (final m in [PaymentMethod.instapay, PaymentMethod.wallet, PaymentMethod.cash])
+                [
+                  Text(m.label),
+                  Text(egp(report.collectedByMethod[m] ?? 0)),
+                  Text(
+                    report.collected == 0
+                        ? '—'
+                        : '${arabicDigits(((report.collectedByMethod[m] ?? 0) * 100 / report.collected).round())}٪',
+                  ),
+                ],
+            ],
+          ),
+          const SizedBox(height: 24),
+          Text('تسوية مكتب السياحة (أجرة اليوم × العربيات)', style: text.titleMedium),
+          const SizedBox(height: 8),
+          TableCard(
+            columns: const ['اليوم', 'الطلاب', 'العربيات', 'مستحق المكتب', 'الإيراد'],
+            flex: const [1.5, 0.8, 2, 1.1, 1.1],
+            rows: [
+              for (final d in report.days)
+                [
+                  Text(arabicDayMonth(d.day)),
+                  Text(arabicDigits(d.students)),
+                  Text(d.plan.entries.map((e) => '${arabicDigits(e.value)} ${e.key.name}').join(' + ')),
+                  Text(egp(d.operatorCost)),
+                  Text(egp(d.revenue)),
+                ],
+              [
+                Text('الإجمالي', style: text.titleSmall),
+                Text(arabicDigits(report.studentDays), style: text.titleSmall),
+                Text(
+                  report.vehiclesByType.entries.map((e) => '${arabicDigits(e.value)} ${e.key.name}').join(' + '),
+                  style: text.titleSmall,
+                ),
+                Text(egp(report.operatorCost), style: text.titleSmall),
+                Text(egp(report.collected), style: text.titleSmall),
+              ],
+            ],
+          ),
+          const SizedBox(height: 24),
+          Text('الاستردادات', style: text.titleMedium),
+          const SizedBox(height: 8),
+          Card(
+            child: Column(
+              children: [
+                ListTile(title: const Text('اترجّعت'), trailing: Text(egp(report.refundsPaidOut))),
+                ListTile(
+                  title: const Text('لسه مطلوب ترجيعها (أو مستنية موافقة)'),
+                  trailing: Text(egp(report.refundsOutstanding)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'العربيات هنا من الخطة المقترحة لحد ما الرحلات الفعلية تتسجّل. الهامش قبل المصاريف الثابتة '
+            '(السيرفر، الرسايل، الإدارة) وقبل عمولة بوابة الدفع.',
+            style: text.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat(this.label, this.value, {this.highlight = false});
+  final String label;
+  final String value;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 220,
+      child: Card(
+        color: highlight ? scheme.primaryContainer : null,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 4),
+              Text(value, style: Theme.of(context).textTheme.headlineSmall),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

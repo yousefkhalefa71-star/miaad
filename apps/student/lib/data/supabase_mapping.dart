@@ -1,0 +1,95 @@
+import 'package:miaad_core/miaad_core.dart';
+
+import 'models.dart';
+
+/// Pure conversions between Supabase rows (JSON maps) and app models.
+/// Kept free of the Supabase client so they can be unit-tested.
+
+typedef Row = Map<String, dynamic>;
+
+/// "2027-02-06" → local date.
+DateTime parseDate(String s) {
+  final d = DateTime.parse(s);
+  return DateTime(d.year, d.month, d.day);
+}
+
+/// "2027-02-06" for the database.
+String formatDate(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// "06:45:00" → "06:45".
+String shortTime(String t) => t.length >= 5 ? t.substring(0, 5) : t;
+
+/// "14:30:00" → "٢:٣٠" (12-hour, no am/pm: trips are daytime).
+String slotLabel(String t) {
+  final parts = t.split(':');
+  final h = int.parse(parts[0]) % 12 == 0 ? 12 : int.parse(parts[0]) % 12;
+  return '${arabicDigits(h)}:${arabicDigits(parts[1])}';
+}
+
+/// Supabase stores phones without "+".
+String e164(String phone) => phone.startsWith('+') ? phone : '+$phone';
+
+Stop stopFromRow(Row r) {
+  final zone = r['zones'] as Row;
+  return Stop(
+    id: r['id'] as String,
+    name: r['name'] as String,
+    zoneName: zone['name'] as String,
+    departure: shortTime(zone['departure_time'] as String),
+  );
+}
+
+ReturnSlot returnSlotFromRow(Row r) => ReturnSlot(
+  id: r['id'] as String,
+  label: slotLabel(r['departs_at'] as String),
+  isMain: r['is_main'] as bool,
+  requiresFullVehicle: r['requires_full_vehicle'] as bool,
+);
+
+StudentProfile profileFromRow(Row r) => StudentProfile(
+  fullName: r['full_name'] as String,
+  phone: e164(r['phone'] as String),
+  university: r['university'] as String,
+);
+
+/// An order row with nested `bookings(…, stops(…, zones(…)))` and `refunds(amount, status)`.
+WeekOrder orderFromRow(Row r) {
+  final bookings = [for (final b in r['bookings'] as List) b as Row]
+    ..sort((a, b) => (a['service_date'] as String).compareTo(b['service_date'] as String));
+  DayChoice day(Row b) =>
+      DayChoice(date: parseDate(b['service_date'] as String), returnSlotId: b['return_slot_id'] as String);
+
+  final active = bookings.where((b) => b['status'] == 'active').toList();
+  final cancelled = bookings.where((b) => b['status'] != 'active').toList();
+  final first = bookings.isEmpty ? null : bookings.first;
+  final refundDue = [
+    for (final f in (r['refunds'] as List? ?? const []))
+      if ((f as Row)['status'] == 'pending' || f['status'] == 'awaiting_owner') f['amount'] as num,
+  ].fold<num>(0, (s, a) => s + a);
+
+  return WeekOrder(
+    id: r['id'] as String,
+    weekStart: parseDate(r['week_start'] as String),
+    referenceCode: r['reference_code'] as String,
+    days: [for (final b in active) day(b)],
+    cancelledDays: [for (final b in cancelled) day(b)],
+    stop: first == null
+        ? const Stop(id: '', name: '', zoneName: '', departure: '')
+        : stopFromRow(first['stops'] as Row),
+    unitPrice: first == null ? 0 : first['price'] as num,
+    status: OrderStatus.fromWire(r['status'] as String),
+    payBy: DateTime.parse(r['pay_by'] as String).toLocal(),
+    refundDue: refundDue,
+  );
+}
+
+/// The `p_items` argument of the create_order RPC.
+List<Row> orderItems(Stop stop, List<DayChoice> days) => [
+  for (final d in days) {'date': formatDate(d.date), 'stop_id': stop.id, 'return_slot_id': d.returnSlotId},
+];
+
+const orderSelect =
+    'id, week_start, reference_code, status, pay_by, total_amount, created_at, '
+    'bookings(id, service_date, status, price, return_slot_id, stops(id, name, zones(name, departure_time))), '
+    'refunds(amount, status)';

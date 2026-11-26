@@ -1,0 +1,144 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:miaad_core/miaad_core.dart';
+
+import 'data/providers.dart';
+import 'screens/account_screen.dart';
+import 'screens/book_week_screen.dart';
+import 'screens/booking_done_screen.dart';
+import 'screens/trip_details_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/my_bookings_screen.dart';
+import 'screens/review_pay_screen.dart';
+import 'screens/sign_in_screens.dart';
+
+Page<void> _page(GoRouterState state, Widget child) => MaterialPage<void>(key: state.pageKey, child: child);
+
+const _signInPaths = {'/welcome', '/code'};
+
+final routerProvider = Provider<GoRouter>((ref) {
+  // Re-run redirects whenever the sign-in stage changes.
+  final refresh = ValueNotifier(0);
+  ref.listen(authProvider, (_, _) => refresh.value++);
+  ref.onDispose(refresh.dispose);
+
+  final router = GoRouter(
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      final stage = ref.read(authProvider).stage;
+      final path = state.matchedLocation;
+      return switch (stage) {
+        AuthStage.signedOut => _signInPaths.contains(path) ? null : '/welcome',
+        AuthStage.needsProfile => path == '/register' ? null : '/register',
+        AuthStage.ready => (_signInPaths.contains(path) || path == '/register') ? '/' : null,
+      };
+    },
+    routes: [
+      GoRoute(path: '/welcome', pageBuilder: (context, state) => _page(state, const PhoneScreen())),
+      GoRoute(
+        path: '/code',
+        pageBuilder: (context, state) => _page(state, CodeScreen(phone: state.uri.queryParameters['phone'] ?? '')),
+      ),
+      GoRoute(path: '/register', pageBuilder: (context, state) => _page(state, const RegisterScreen())),
+      GoRoute(
+        path: '/done/:orderId',
+        pageBuilder: (context, state) => _page(state, BookingDoneScreen(orderId: state.pathParameters['orderId']!)),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => _Shell(shell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/',
+                pageBuilder: (context, state) => _page(state, const HomeScreen()),
+                routes: [
+                  GoRoute(
+                    path: 'book',
+                    pageBuilder: (context, state) =>
+                        _page(state, BookWeekScreen(prefillFromLastWeek: state.uri.queryParameters['repeat'] == '1')),
+                  ),
+                  GoRoute(
+                    path: 'pay/:orderId',
+                    pageBuilder: (context, state) =>
+                        _page(state, ReviewPayScreen(orderId: state.pathParameters['orderId']!)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/trips',
+                pageBuilder: (context, state) => _page(state, const MyBookingsScreen()),
+                routes: [
+                  GoRoute(
+                    path: ':orderId/:date',
+                    pageBuilder: (context, state) => _page(
+                      state,
+                      TripDetailsScreen(
+                        orderId: state.pathParameters['orderId']!,
+                        date: DateTime.parse(state.pathParameters['date']!),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/account', pageBuilder: (context, state) => _page(state, const AccountScreen()))],
+          ),
+        ],
+      ),
+    ],
+  );
+  ref.onDispose(router.dispose);
+  return router;
+});
+
+class MiaadStudentApp extends ConsumerWidget {
+  const MiaadStudentApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return MaterialApp.router(
+      title: 'ميعاد',
+      debugShowCheckedModeBanner: false,
+      // The approved design is light; dark mode comes later.
+      theme: miaadTheme(),
+      themeMode: ThemeMode.light,
+      locale: miaadLocale,
+      supportedLocales: const [miaadLocale],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      routerConfig: ref.watch(routerProvider),
+    );
+  }
+}
+
+class _Shell extends StatelessWidget {
+  const _Shell({required this.shell});
+  final StatefulNavigationShell shell;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: shell,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: shell.currentIndex,
+        onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'الرئيسية'),
+          NavigationDestination(
+            icon: Icon(Icons.directions_bus_outlined),
+            selectedIcon: Icon(Icons.directions_bus),
+            label: 'رحلاتي',
+          ),
+          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'حسابي'),
+        ],
+      ),
+    );
+  }
+}
