@@ -1,11 +1,11 @@
 {
-    "name": "miaad_student",
-    "short_name": "miaad_student",
+    "name": "ميعاد",
+    "short_name": "ميعاد",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "ميعاد — نقل طلاب بمواعيد ثابتة",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -90,7 +90,7 @@ void main() {
 
     testWidgets('assistant', (tester) async {
       await signInAs(tester, '01000000004');
-      expect(find.text('التحويلات'), findsOneWidget);
+      expect(find.text('الدفع'), findsOneWidget);
       expect(find.text('خطة العربيات'), findsNothing);
       for (final page in ownerOnly) {
         expect(find.text(page), findsNothing, reason: page);

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:miaad_core/miaad_core.dart';
 
+import '../config.dart';
 import '../data/models.dart';
 import '../data/providers.dart';
 import '../widgets/cancel_day.dart';
@@ -21,7 +22,7 @@ class ReviewPayScreen extends ConsumerStatefulWidget {
 
 class _ReviewPayScreenState extends ConsumerState<ReviewPayScreen> {
   final _ref = TextEditingController();
-  var _method = PaymentMethod.instapay;
+  var _method = PaymentMethod.cash;
   var _sending = false;
 
   @override
@@ -189,13 +190,37 @@ class _ReviewPayScreenState extends ConsumerState<ReviewPayScreen> {
         const SizedBox(height: 12),
         SegmentedButton<PaymentMethod>(
           segments: const [
-            ButtonSegment(value: PaymentMethod.instapay, label: Text('InstaPay')),
-            ButtonSegment(value: PaymentMethod.wallet, label: Text('محفظة')),
+            ButtonSegment(
+              value: PaymentMethod.cash,
+              label: Text('كاش', key: Key('method-cash')),
+            ),
+            ButtonSegment(
+              value: PaymentMethod.instapay,
+              label: Text('InstaPay', key: Key('method-instapay')),
+            ),
+            ButtonSegment(
+              value: PaymentMethod.wallet,
+              label: Text('محفظة', key: Key('method-wallet')),
+            ),
           ],
           selected: {_method},
           onSelectionChanged: (v) => setState(() => _method = v.first),
           showSelectedIcon: false,
         ),
+        const SizedBox(height: 12),
+        if (_method == PaymentMethod.cash)
+          Text(
+            'ادفع ${egp(order.total)} كاش لـ${AppConfig.cashCollector} قبل ${arabicCutoff(order.payBy)}، '
+            'وقوله كود الحجز ده. الحجز هيتأكد أول ما يسجّل الفلوس، وهيوصلك إشعار.',
+            key: const Key('cash-instructions'),
+            style: text.bodyMedium,
+          )
+        else
+          _CopyRow(
+            key: const Key('pay-destination'),
+            label: _method == PaymentMethod.instapay ? 'حوّل على عنوان InstaPay' : 'حوّل على رقم المحفظة',
+            value: _method == PaymentMethod.instapay ? AppConfig.instapayAddress : AppConfig.walletNumber,
+          ),
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(12),
@@ -206,7 +231,10 @@ class _ReviewPayScreenState extends ConsumerState<ReviewPayScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('اكتب الكود ده في ملاحظة التحويل', style: text.bodySmall),
+                    Text(
+                      _method == PaymentMethod.cash ? 'كود الحجز' : 'اكتب الكود ده في ملاحظة التحويل',
+                      style: text.bodySmall,
+                    ),
                     Text(order.referenceCode, style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
                   ],
                 ),
@@ -222,18 +250,20 @@ class _ReviewPayScreenState extends ConsumerState<ReviewPayScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        TextField(
-          key: const Key('transaction-ref'),
-          controller: _ref,
-          decoration: const InputDecoration(labelText: 'رقم العملية بعد التحويل'),
-        ),
-        const SizedBox(height: 16),
-        FilledButton(
-          key: const Key('submit-payment'),
-          onPressed: _sending ? null : () => _submit(order),
-          child: const Text('حوّلت — ابعت رقم العملية'),
-        ),
+        if (_method != PaymentMethod.cash) ...[
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('transaction-ref'),
+            controller: _ref,
+            decoration: const InputDecoration(labelText: 'رقم العملية بعد التحويل'),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            key: const Key('submit-payment'),
+            onPressed: _sending ? null : () => _submit(order),
+            child: const Text('حوّلت — ابعت رقم العملية'),
+          ),
+        ],
       ],
     ),
   );
@@ -248,5 +278,49 @@ class _ReviewPayScreenState extends ConsumerState<ReviewPayScreen> {
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+}
+
+/// A value the student copies into their bank or wallet app.
+class _CopyRow extends StatelessWidget {
+  const _CopyRow({super.key, required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        border: Border.all(color: MiaadColors.navy.withValues(alpha: 0.15)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: text.bodySmall),
+                Text(
+                  value,
+                  textDirection: TextDirection.ltr,
+                  style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'نسخ',
+            icon: const Icon(Icons.copy, color: MiaadColors.navy),
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: value));
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اتنسخ')));
+            },
+          ),
+        ],
+      ),
+    );
   }
 }

@@ -61,7 +61,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
   /// not built at all.
   static const _pages = <(IconData, String, Widget, Permission)>[
     (Icons.home_rounded, 'لوحة التحكم', DashboardScreen(), Permission.viewDashboard),
-    (Icons.payments_outlined, 'التحويلات', PaymentsReviewScreen(), Permission.reviewPayments),
+    (Icons.payments_outlined, 'الدفع', PaymentsReviewScreen(), Permission.reviewPayments),
     (Icons.event_note_outlined, 'الحجوزات', BookingsScreen(), Permission.viewBookingsAndManifests),
     (Icons.undo, 'الاستردادات', RefundsScreen(), Permission.payOutPolicyRefund),
     (Icons.airport_shuttle_outlined, 'خطة العربيات', FleetPlanScreen(), Permission.viewFleetPlan),

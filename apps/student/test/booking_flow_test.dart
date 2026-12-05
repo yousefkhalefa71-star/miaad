@@ -77,6 +77,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('MI-'), findsWidgets);
 
+    // Cash is the default (V1): instructions, no transfer form.
+    expect(find.byKey(const Key('cash-instructions')), findsOneWidget);
+    expect(find.byKey(const Key('transaction-ref')), findsNothing);
+
+    // InstaPay shows where to send the money, then the transfer form.
+    await tester.tap(find.byKey(const Key('method-instapay')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pay-destination')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('transaction-ref')));
     await tester.enterText(find.byKey(const Key('transaction-ref')), '123456789');
     await tester.ensureVisible(find.byKey(const Key('submit-payment')));

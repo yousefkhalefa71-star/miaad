@@ -86,7 +86,11 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> with _Busy {
           keyboardType: TextInputType.phone,
           textDirection: TextDirection.ltr,
           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩+ ]'))],
-          decoration: const InputDecoration(labelText: 'رقم الموبايل', hintText: '010 1234 5678'),
+          decoration: const InputDecoration(
+            labelText: 'رقم الموبايل',
+            hintText: '010 1234 5678',
+            hintTextDirection: TextDirection.ltr,
+          ),
           onSubmitted: (_) => _submit(),
         ),
         const SizedBox(height: 24),
