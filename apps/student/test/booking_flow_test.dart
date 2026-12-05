@@ -18,8 +18,9 @@ void main() {
   );
 
   Future<void> phoneSize(WidgetTester tester) async {
-    await tester.binding.setSurfaceSize(const Size(400, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
   }
 
   testWidgets('new student signs in with phone and code, then registers', (tester) async {

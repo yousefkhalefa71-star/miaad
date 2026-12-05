@@ -72,8 +72,9 @@ void main() {
 
   group('what each role sees', () {
     Future<void> signInAs(WidgetTester tester, String phone) async {
-      await tester.binding.setSurfaceSize(const Size(1280, 900));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(
         ProviderScope(overrides: [clockProvider.overrideWithValue(() => now)], child: const MiaadAdminApp()),
       );
@@ -112,8 +113,9 @@ void main() {
     });
 
     testWidgets('unknown number stays on the sign-in screen', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1280, 900));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(
         ProviderScope(overrides: [clockProvider.overrideWithValue(() => now)], child: const MiaadAdminApp()),
       );

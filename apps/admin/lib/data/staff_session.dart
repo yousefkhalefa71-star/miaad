@@ -43,8 +43,15 @@ class StaffDirectoryNotifier extends Notifier<List<StaffMember>> {
   @override
   List<StaffMember> build() => demoStaff;
 
+  /// The signed-in member, looked up in this directory's own state (reading
+  /// [currentStaffProvider] here would be a circular dependency).
+  StaffMember? get _me {
+    final id = ref.read(staffSessionProvider);
+    return state.where((m) => m.id == id && m.active).firstOrNull;
+  }
+
   void _requireOwner() {
-    final me = ref.read(currentStaffProvider);
+    final me = _me;
     if (me == null || !can(me.role, Permission.manageStaff)) {
       throw const StaffRuleError('إدارة الموظفين للمالك بس.');
     }
@@ -81,7 +88,7 @@ class StaffDirectoryNotifier extends Notifier<List<StaffMember>> {
     _requireOwner();
     final i = _index(id);
     final m = state[i];
-    if (!active && m.id == ref.read(currentStaffProvider)?.id) {
+    if (!active && m.id == _me?.id) {
       throw const StaffRuleError('ما تقدرش توقف حسابك انت.');
     }
     if (!active && m.role == StaffRole.owner && m.active && _activeOwners == 1) {

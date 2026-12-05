@@ -103,7 +103,13 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                             style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
                           ),
                           const SizedBox(width: 6),
-                          Text('الإدارة', style: TextStyle(color: Colors.white.withValues(alpha: 0.6))),
+                          Flexible(
+                            child: Text(
+                              'الإدارة',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+                            ),
+                          ),
                         ],
                       ],
                     ),
