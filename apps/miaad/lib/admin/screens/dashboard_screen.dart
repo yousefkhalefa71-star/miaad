@@ -5,6 +5,7 @@ import 'package:miaad_core/miaad_core.dart';
 import '../data/admin_data.dart';
 import '../data/money.dart';
 import '../data/staff_session.dart';
+import 'payments_review_screen.dart' show transfersToReviewProvider;
 
 /// "لوحة التحكم": today at a glance + the week's bookings + latest alerts.
 class DashboardScreen extends ConsumerWidget {
@@ -83,7 +84,8 @@ class DashboardScreen extends ConsumerWidget {
                         color: MiaadColors.cancelled,
                         text: 'استرداد ${egp(r.amount)} — ${r.studentName} (${r.reason.label})',
                       ),
-                    const _Alert(color: MiaadColors.info, text: '٣ تحويلات مستنية مراجعة'),
+                    if (ref.watch(transfersToReviewProvider).value case final n? when n > 0)
+                      _Alert(color: MiaadColors.info, text: '${arabicDigits(n)} تحويل مستني مراجعة في صفحة الدفع'),
                     if (showMoney)
                       _Alert(color: MiaadColors.paid, text: 'هامش الأسبوع قبل المصاريف الثابتة: ${egp(report.margin)}'),
                   ],

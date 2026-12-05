@@ -36,7 +36,7 @@ void main() {
     }
 
     // 1. A student books two days (cash, the default).
-    await repo.verifyCode(phone: '01012345678', code: '123456');
+    await repo.verifyCode(login: '+201012345678', code: '123456');
     await repo.registerProfile(fullName: 'سارة السيد', university: 'أكاديمية الشروق');
     final stop = (await repo.stops()).first;
     final week = bookableWeek(now);

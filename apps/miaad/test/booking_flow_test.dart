@@ -32,7 +32,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('phone')), '0101234567'); // one digit short
     await tester.tap(find.byKey(const Key('send-code')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('رقم موبايل مصري صحيح'), findsOneWidget);
+    expect(find.textContaining('إيميل صحيح أو رقم موبايل'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('phone')), '010 1234 5678');
     await tester.tap(find.byKey(const Key('send-code')));
@@ -50,6 +50,32 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('آخر موعد لحجز'), findsOneWidget);
+  });
+
+  testWidgets('signing in by email asks for a mobile at registration', (tester) async {
+    await phoneSize(tester);
+    final repo = DemoBookingRepository(clock: () => now);
+    await tester.pumpWidget(app(repo));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('phone')), ' Mariam@Gmail.com ');
+    await tester.tap(find.byKey(const Key('send-code')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('mariam@gmail.com'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('code')), '482913');
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('full-name')), 'مريم أحمد علي');
+    await tester.tap(find.byKey(const Key('consent')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('register')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('رقم موبايل مصري صحيح'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('register-phone')), '011 5555 0000');
+    await tester.tap(find.byKey(const Key('register')));
+    await tester.pumpAndSettle();
+    expect(repo.currentProfile?.phone, '+201155550000');
   });
 
   testWidgets('student books two days, then reports a transfer', (tester) async {

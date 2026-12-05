@@ -11,15 +11,21 @@ abstract interface class BookingRepository {
   /// Restore a saved session at app start (no-op for the demo).
   Future<void> restore();
 
-  /// Signed-in phone (E.164), or null.
+  /// Whether someone is signed in (by phone or email).
+  bool get isSignedIn;
+
+  /// Signed-in phone (E.164), or null (also null when signed in by email).
   String? get currentPhone;
 
   /// The student's profile, or null if they haven't registered yet.
   StudentProfile? get currentProfile;
 
-  Future<void> sendCode(String phone);
-  Future<void> verifyCode({required String phone, required String code});
-  Future<StudentProfile> registerProfile({required String fullName, required String university});
+  /// [login] is an email or a mobile, as returned by `normalizeLogin`.
+  Future<void> sendCode(String login);
+  Future<void> verifyCode({required String login, required String code});
+
+  /// [phone] is required when the user signed in by email (it's how staff reach them).
+  Future<StudentProfile> registerProfile({required String fullName, required String university, String? phone});
   Future<void> signOut();
 
   Future<List<Stop>> stops();
@@ -60,7 +66,7 @@ class RepositoryException implements Exception {
 class DemoBookingRepository implements BookingRepository {
   DemoBookingRepository({DateTime Function()? clock, StudentProfile? signedInAs})
     : _clock = clock ?? DateTime.now,
-      _phone = signedInAs?.phone,
+      _login = signedInAs?.phone,
       _profile = signedInAs;
 
   final DateTime Function() _clock;
@@ -72,7 +78,7 @@ class DemoBookingRepository implements BookingRepository {
   final _accounts = <String, StudentProfile>{};
   final _transfers = <String, ({PaymentMethod method, String ref})>{};
   final _random = Random();
-  String? _phone;
+  String? _login;
   StudentProfile? _profile;
 
   static const _stops = [
@@ -91,42 +97,47 @@ class DemoBookingRepository implements BookingRepository {
   Future<void> restore() async {}
 
   @override
-  String? get currentPhone => _phone;
+  bool get isSignedIn => _login != null;
+
+  @override
+  String? get currentPhone => _login != null && !_login!.contains('@') ? _login : null;
 
   @override
   StudentProfile? get currentProfile => _profile;
 
   @override
-  Future<void> sendCode(String phone) async {
-    if (normalizeEgyptianMobile(phone) == null) throw const RepositoryException('invalid_phone');
+  Future<void> sendCode(String login) async {
+    if (normalizeLogin(login) == null) throw const RepositoryException('invalid_login');
   }
 
   /// Demo: any 6-digit code works.
   @override
-  Future<void> verifyCode({required String phone, required String code}) async {
-    final normalized = normalizeEgyptianMobile(phone);
-    if (normalized == null) throw const RepositoryException('invalid_phone');
+  Future<void> verifyCode({required String login, required String code}) async {
+    final normalized = normalizeLogin(login);
+    if (normalized == null) throw const RepositoryException('invalid_login');
     if (!RegExp(r'^\d{6}$').hasMatch(code.trim())) throw const RepositoryException('invalid_code');
-    _phone = normalized;
+    _login = normalized;
     _profile = _accounts[normalized];
   }
 
   @override
-  Future<StudentProfile> registerProfile({required String fullName, required String university}) async {
-    final phone = _phone;
-    if (phone == null) throw const RepositoryException('not_authenticated');
+  Future<StudentProfile> registerProfile({required String fullName, required String university, String? phone}) async {
+    final login = _login;
+    if (login == null) throw const RepositoryException('not_authenticated');
     if (fullName.trim().length < 3) throw const RepositoryException('name_required');
     if (university.trim().length < 2) throw const RepositoryException('university_required');
-    return _profile = _accounts[phone] = StudentProfile(
+    final contact = currentPhone ?? normalizeEgyptianMobile(phone ?? '');
+    if (contact == null) throw const RepositoryException('phone_required');
+    return _profile = _accounts[login] = StudentProfile(
       fullName: fullName.trim(),
-      phone: phone,
+      phone: contact,
       university: university.trim(),
     );
   }
 
   @override
   Future<void> signOut() async {
-    _phone = null;
+    _login = null;
     _profile = null;
   }
 
@@ -141,7 +152,7 @@ class DemoBookingRepository implements BookingRepository {
 
   @override
   Future<List<WeekOrder>> orders() async =>
-      List.unmodifiable(_orders.reversed.where((o) => _orderOwner[o.id] == _phone));
+      List.unmodifiable(_orders.reversed.where((o) => _orderOwner[o.id] == _login));
 
   @override
   Future<WeekOrder> createOrder({
@@ -161,12 +172,12 @@ class DemoBookingRepository implements BookingRepository {
       payBy: weeklyCutoff(weekStart),
     );
     _orders.add(order);
-    _orderOwner[order.id] = _phone!;
+    _orderOwner[order.id] = _login!;
     return order;
   }
 
   int _indexOf(String orderId) {
-    final i = _orders.indexWhere((o) => o.id == orderId && _orderOwner[o.id] == _phone);
+    final i = _orders.indexWhere((o) => o.id == orderId && _orderOwner[o.id] == _login);
     if (i < 0) throw const RepositoryException('order_not_found');
     return i;
   }

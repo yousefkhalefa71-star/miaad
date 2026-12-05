@@ -31,3 +31,15 @@ String displayEgyptianMobile(String e164) {
   if (local.length != 11) return e164;
   return '${local.substring(0, 3)} ${local.substring(3, 7)} ${local.substring(7)}';
 }
+
+final _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+/// Sign-in identifier: an email (lower-cased) or an Egyptian mobile (E.164); null if neither.
+String? normalizeLogin(String input) {
+  final s = input.trim();
+  if (s.contains('@')) return _email.hasMatch(s) ? s.toLowerCase() : null;
+  return normalizeEgyptianMobile(s);
+}
+
+/// How a sign-in identifier is shown back to the user.
+String displayLogin(String login) => login.contains('@') ? login : displayEgyptianMobile(login);

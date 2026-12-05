@@ -108,3 +108,31 @@ exception when others then
 end $$;
 select status, amount from public.request_exception_refund((select id from t_cash), null, 10, 'goodwill');
 reset role;
+
+-- ===== student signed in by email: gives a phone at registration =====
+insert into auth.users (id, email) values ('55555555-5555-5555-5555-555555555555', 'student@example.com');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '55555555-5555-5555-5555-555555555555', false);
+do $$ begin
+  perform public.register_profile('طالب بالإيميل', 'الشروق');
+  raise exception 'BUG: email student registered without a phone';
+exception when others then
+  if sqlerrm like 'BUG%' then raise; end if;
+  raise notice 'ok: phone required (%)', sqlerrm;
+end $$;
+do $$ begin
+  perform public.register_profile('طالب بالإيميل', 'الشروق', '12345');
+  raise exception 'BUG: bad phone accepted';
+exception when others then
+  if sqlerrm like 'BUG%' then raise; end if;
+  raise notice 'ok: bad phone refused (%)', sqlerrm;
+end $$;
+do $$ begin
+  perform public.register_profile('طالب بالإيميل', 'الشروق', '201000000001');  -- another student's number
+  raise exception 'BUG: someone else''s phone accepted';
+exception when others then
+  if sqlerrm like 'BUG%' then raise; end if;
+  raise notice 'ok: taken phone refused (%)', sqlerrm;
+end $$;
+select full_name, phone from public.register_profile('طالب بالإيميل', 'الشروق', '201155550000');
+reset role;

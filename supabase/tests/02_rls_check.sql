@@ -2,13 +2,13 @@
 -- Acts as a plain student and tries what a student must never do.
 -- Everything runs in one transaction that is rolled back: nothing is changed.
 --
--- Before running: sign in once from the app with the student test number
--- (default 201000000002, set below) and register a name. It must NOT be in public.staff.
+-- Before running: sign in once from the app as a plain student (an email or a
+-- phone like 201000000002; put it below) and register. It must NOT be in public.staff.
 -- Pass: the last result shows 'كله تمام'. Fail: an error that starts with 'ثغرة'.
 begin;
 
 create temp table t_me on commit drop as
-select id from auth.users where phone = '201000000002';  -- student test number
+select id from auth.users where '201000000002' in (phone, email);  -- the student's phone or email
 
 do $$
 declare

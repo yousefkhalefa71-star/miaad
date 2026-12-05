@@ -8,7 +8,8 @@ end $$;
 create schema auth;
 create table auth.users (
   id    uuid primary key default gen_random_uuid(),
-  phone text unique
+  phone text unique,
+  email text unique
 );
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid

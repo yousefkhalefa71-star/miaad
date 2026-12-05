@@ -31,4 +31,13 @@ void main() {
   test('displays in groups', () {
     expect(displayEgyptianMobile('+201012345678'), '010 1234 5678');
   });
+
+  test('sign-in accepts an email or a mobile', () {
+    expect(normalizeLogin(' Ahmed@Gmail.com '), 'ahmed@gmail.com');
+    expect(normalizeLogin('010 1234 5678'), '+201012345678');
+    expect(normalizeLogin('ahmed@gmail'), isNull);
+    expect(normalizeLogin('12345'), isNull);
+    expect(displayLogin('a@b.co'), 'a@b.co');
+    expect(displayLogin('+201012345678'), '010 1234 5678');
+  });
 }

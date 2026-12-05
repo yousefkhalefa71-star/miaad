@@ -45,7 +45,7 @@ class SupabaseBookingRepository implements BookingRepository {
         : StaffMember(
             id: uid,
             name: staff['display_name'] as String,
-            phone: currentPhone ?? '',
+            phone: currentPhone ?? _auth.currentUser?.email ?? '',
             role: StaffRole.values.byName(staff['role'] as String),
           );
   }
@@ -72,6 +72,9 @@ class SupabaseBookingRepository implements BookingRepository {
   }
 
   @override
+  bool get isSignedIn => _auth.currentUser != null;
+
+  @override
   String? get currentPhone {
     final phone = _auth.currentUser?.phone;
     return phone == null || phone.isEmpty ? null : e164(phone);
@@ -81,26 +84,36 @@ class SupabaseBookingRepository implements BookingRepository {
   StudentProfile? get currentProfile => _profile;
 
   @override
-  Future<void> sendCode(String phone) => _guard(() async {
-    final normalized = normalizeEgyptianMobile(phone);
-    if (normalized == null) throw const RepositoryException('invalid_phone');
-    await _auth.signInWithOtp(phone: normalized);
+  Future<void> sendCode(String login) => _guard(() async {
+    final normalized = normalizeLogin(login);
+    if (normalized == null) throw const RepositoryException('invalid_login');
+    normalized.contains('@')
+        ? await _auth.signInWithOtp(email: normalized)
+        : await _auth.signInWithOtp(phone: normalized);
   });
 
   @override
-  Future<void> verifyCode({required String phone, required String code}) => _guard(() async {
-    await _auth.verifyOTP(phone: phone, token: code.trim(), type: OtpType.sms);
+  Future<void> verifyCode({required String login, required String code}) => _guard(() async {
+    login.contains('@')
+        ? await _auth.verifyOTP(email: login, token: code.trim(), type: OtpType.email)
+        : await _auth.verifyOTP(phone: login, token: code.trim(), type: OtpType.sms);
     await _loadProfile();
   });
 
   @override
-  Future<StudentProfile> registerProfile({required String fullName, required String university}) => _guard(() async {
-    final row = await _db.rpc<Map<String, dynamic>>(
-      'register_profile',
-      params: {'p_full_name': fullName, 'p_university': university},
-    );
-    return _profile = profileFromRow(row);
-  });
+  Future<StudentProfile> registerProfile({required String fullName, required String university, String? phone}) =>
+      _guard(() async {
+        final row = await _db.rpc<Map<String, dynamic>>(
+          'register_profile',
+          params: {
+            'p_full_name': fullName,
+            'p_university': university,
+            // The database ignores this when the account already has a verified phone.
+            'p_phone': ?(phone == null ? null : normalizeEgyptianMobile(phone)?.substring(1)),
+          },
+        );
+        return _profile = profileFromRow(row);
+      });
 
   @override
   Future<void> signOut() async {
@@ -210,12 +223,7 @@ class SupabaseBookingRepository implements BookingRepository {
       _guard(() => _db.rpc<dynamic>('record_cash_payment', params: {'p_order': orderId, 'p_amount': amount}));
 
   Future<String> _submittedPayment(String orderId) async {
-    final row = await _db
-        .from('payments')
-        .select('id')
-        .eq('order_id', orderId)
-        .eq('status', 'submitted')
-        .maybeSingle();
+    final row = await _db.from('payments').select('id').eq('order_id', orderId).eq('status', 'submitted').maybeSingle();
     if (row == null) throw const RepositoryException('payment_not_found');
     return row['id'] as String;
   }
@@ -263,15 +271,18 @@ class SupabaseBookingRepository implements BookingRepository {
       _guard(() => _db.rpc<dynamic>('reject_refund', params: {'p_refund': refundId}));
 
   /// An exception refund on the order with [referenceCode] (whole order, no single day).
-  Future<void> staffRequestExceptionRefund({required String referenceCode, required num amount, required String reason}) =>
-      _guard(() async {
-        final order = await _db.from('orders').select('id').eq('reference_code', referenceCode).maybeSingle();
-        if (order == null) throw const RepositoryException('order_not_found');
-        await _db.rpc<dynamic>(
-          'request_exception_refund',
-          params: {'p_order': order['id'], 'p_booking': null, 'p_amount': amount, 'p_reason': reason},
-        );
-      });
+  Future<void> staffRequestExceptionRefund({
+    required String referenceCode,
+    required num amount,
+    required String reason,
+  }) => _guard(() async {
+    final order = await _db.from('orders').select('id').eq('reference_code', referenceCode).maybeSingle();
+    if (order == null) throw const RepositoryException('order_not_found');
+    await _db.rpc<dynamic>(
+      'request_exception_refund',
+      params: {'p_order': order['id'], 'p_booking': null, 'p_amount': amount, 'p_reason': reason},
+    );
+  });
 
   /// Zones, paid bookings, confirmed payments and refunds for the week of [weekStart].
   Future<LiveWeek> staffWeek(DateTime weekStart) => _guard(() async {

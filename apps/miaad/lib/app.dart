@@ -40,7 +40,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/welcome', pageBuilder: (context, state) => _page(state, const PhoneScreen())),
       GoRoute(
         path: '/code',
-        pageBuilder: (context, state) => _page(state, CodeScreen(phone: state.uri.queryParameters['phone'] ?? '')),
+        pageBuilder: (context, state) => _page(state, CodeScreen(login: state.uri.queryParameters['login'] ?? '')),
       ),
       GoRoute(path: '/register', pageBuilder: (context, state) => _page(state, const RegisterScreen())),
       GoRoute(path: '/admin', pageBuilder: (context, state) => _page(state, const AdminShell())),

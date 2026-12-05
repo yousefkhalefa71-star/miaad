@@ -7,6 +7,12 @@ import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../data/staff_session.dart';
 
+/// Transfers students reported that no one has checked yet (dashboard alert).
+final transfersToReviewProvider = FutureProvider<int>((ref) async {
+  final orders = await ref.watch(repositoryProvider).staffOrdersAwaitingPayment();
+  return orders.where((o) => o.status == OrderStatus.paymentSubmitted).length;
+});
+
 class _Transfer {
   _Transfer(this.student, this.code, this.method, this.ref, this.amount, {this.orderId});
 
@@ -99,6 +105,7 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
   Future<bool> _run(Future<void> Function() action) async {
     try {
       await action();
+      ref.invalidate(transfersToReviewProvider);
       return true;
     } on RepositoryException catch (e) {
       if (mounted) {
