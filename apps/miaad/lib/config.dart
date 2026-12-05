@@ -9,7 +9,7 @@ abstract final class AppConfig {
 
   /// Where students send transfers. Set the real values with --dart-define
   /// (or in supabase.env.json); the demo values are placeholders.
-  static const instapayAddress = String.fromEnvironment('PAY_INSTAPAY', defaultValue: 'miaad@instapay (تجريبي)');
+  static const instapayAddress = String.fromEnvironment('PAY_INSTAPAY', defaultValue: 'joejoe00@instapay');
   static const walletNumber = String.fromEnvironment('PAY_WALLET', defaultValue: '010 0000 0000 (تجريبي)');
 
   /// Who collects cash in V1 (docs/business-model.md: cash to operations).
