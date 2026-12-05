@@ -7,10 +7,10 @@ abstract final class AppConfig {
   /// The publishable (anon) key — safe in a client app. Never the secret key.
   static const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
-  /// Where students send transfers. Set the real values with --dart-define
-  /// (or in supabase.env.json); the demo values are placeholders.
+  /// Where students send transfers (real accounts). Override with --dart-define
+  /// (or in supabase.env.json).
   static const instapayAddress = String.fromEnvironment('PAY_INSTAPAY', defaultValue: 'joejoe00@instapay');
-  static const walletNumber = String.fromEnvironment('PAY_WALLET', defaultValue: '010 0000 0000 (تجريبي)');
+  static const walletNumber = String.fromEnvironment('PAY_WALLET', defaultValue: '010 3245 3163');
 
   /// Who collects cash in V1 (docs/business-model.md: cash to operations).
   static const cashCollector = String.fromEnvironment('PAY_CASH_COLLECTOR', defaultValue: 'مدير التشغيل');
