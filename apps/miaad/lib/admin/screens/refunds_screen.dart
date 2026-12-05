@@ -13,6 +13,8 @@ class RefundsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final refunds = ref.watch(refundsProvider);
     final role = ref.watch(currentStaffProvider)!.role;
+    final live = ref.watch(isLiveProvider);
+    final load = live ? ref.watch(liveRefundsProvider) : null;
     final open = refunds
         .where((r) => r.status == RefundStatus.pending || r.status == RefundStatus.awaitingOwner)
         .toList();
@@ -21,7 +23,18 @@ class RefundsScreen extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(title: Text('الاستردادات — مطلوب ترجيع ${egp(due)}')),
+      appBar: AppBar(
+        title: Text('الاستردادات — مطلوب ترجيع ${egp(due)}'),
+        actions: [
+          if (live)
+            IconButton(
+              key: const Key('reload-refunds'),
+              tooltip: 'تحديث',
+              icon: const Icon(Icons.refresh),
+              onPressed: () => ref.invalidate(liveRefundsProvider),
+            ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: null,
         key: const Key('new-exception'),
@@ -32,6 +45,9 @@ class RefundsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 96),
         children: [
+          if (load?.isLoading ?? false) const LinearProgressIndicator(),
+          if (load?.error case final e?)
+            Text(messageForRpcError('$e'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
           Text(
             'رجّع المبلغ بنفس طريقة الدفع (InstaPay / المحفظة / كاش)، وبعدها اضغط "اترجّع". '
             'الاسترداد حسب السياسة يقدر أي حد يصرفه؛ الاستثناء محتاج موافقة المالك.',
@@ -57,11 +73,11 @@ class _RefundCard extends ConsumerWidget {
   final Refund refund;
   final StaffRole role;
 
-  void _act(BuildContext context, void Function() action) {
+  Future<void> _act(BuildContext context, Future<void> Function() action) async {
     try {
-      action();
+      await action();
     } on RefundRuleError catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
@@ -158,6 +174,7 @@ class _ExceptionDialogState extends ConsumerState<_ExceptionDialog> {
   final _note = TextEditingController();
   var _method = PaymentMethod.instapay;
   String? _error;
+  var _saving = false;
 
   @override
   void dispose() {
@@ -167,33 +184,42 @@ class _ExceptionDialogState extends ConsumerState<_ExceptionDialog> {
     super.dispose();
   }
 
-  void _save() {
+  /// With Supabase the code finds the order, which already has the student,
+  /// phone and payment method; the demo asks for them.
+  Future<void> _save(bool live) async {
     final phone = normalizeEgyptianMobile(_phone.text);
     final amount = num.tryParse(_amount.text);
-    if (_name.text.trim().isEmpty || phone == null || amount == null) {
-      setState(() => _error = 'اكتب الاسم ورقم موبايل صحيح والمبلغ.');
+    if (live ? _code.text.trim().isEmpty || amount == null : _name.text.trim().isEmpty || phone == null || amount == null) {
+      setState(() => _error = live ? 'اكتب كود الحجز والمبلغ.' : 'اكتب الاسم ورقم موبايل صحيح والمبلغ.');
       return;
     }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
-      ref
+      await ref
           .read(refundsProvider.notifier)
           .requestException(
             studentName: _name.text.trim(),
-            phone: phone,
+            phone: phone ?? '',
             referenceCode: _code.text.trim(),
             amount: amount,
             method: _method,
             note: _note.text,
           );
-      Navigator.pop(context);
+      if (mounted) Navigator.pop(context);
     } on RefundRuleError catch (e) {
-      setState(() => _error = e.message);
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final owner = ref.watch(canProvider(Permission.approveExceptionRefund));
+    final live = ref.watch(isLiveProvider);
     return AlertDialog(
       title: const Text('استرداد استثنائي'),
       content: SizedBox(
@@ -204,19 +230,23 @@ class _ExceptionDialogState extends ConsumerState<_ExceptionDialog> {
             children: [
               Text(owner ? 'هيتسجل موافَق عليه باسمك.' : 'هيتبعت للمالك يوافق الأول.'),
               const SizedBox(height: 12),
+              if (!live) ...[
+                TextField(
+                  controller: _name,
+                  decoration: const InputDecoration(labelText: 'اسم الطالب'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _phone,
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(labelText: 'الموبايل'),
+                ),
+                const SizedBox(height: 8),
+              ],
               TextField(
-                controller: _name,
-                decoration: const InputDecoration(labelText: 'اسم الطالب'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _phone,
-                textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(labelText: 'الموبايل'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
+                key: const Key('exception-code'),
                 controller: _code,
+                textDirection: TextDirection.ltr,
                 decoration: const InputDecoration(labelText: 'كود الحجز (MI-…)'),
               ),
               const SizedBox(height: 8),
@@ -225,17 +255,20 @@ class _ExceptionDialogState extends ConsumerState<_ExceptionDialog> {
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
                 decoration: const InputDecoration(labelText: 'المبلغ (ج)'),
               ),
-              const SizedBox(height: 8),
-              SegmentedButton<PaymentMethod>(
-                segments: const [
-                  ButtonSegment(value: PaymentMethod.instapay, label: Text('InstaPay')),
-                  ButtonSegment(value: PaymentMethod.wallet, label: Text('محفظة')),
-                  ButtonSegment(value: PaymentMethod.cash, label: Text('كاش')),
-                ],
-                selected: {_method},
-                onSelectionChanged: (v) => setState(() => _method = v.first),
-                showSelectedIcon: false,
-              ),
+              // Live: the refund goes back the way the order was paid.
+              if (!live) ...[
+                const SizedBox(height: 8),
+                SegmentedButton<PaymentMethod>(
+                  segments: const [
+                    ButtonSegment(value: PaymentMethod.instapay, label: Text('InstaPay')),
+                    ButtonSegment(value: PaymentMethod.wallet, label: Text('محفظة')),
+                    ButtonSegment(value: PaymentMethod.cash, label: Text('كاش')),
+                  ],
+                  selected: {_method},
+                  onSelectionChanged: (v) => setState(() => _method = v.first),
+                  showSelectedIcon: false,
+                ),
+              ],
               const SizedBox(height: 8),
               TextField(
                 controller: _note,
@@ -251,7 +284,11 @@ class _ExceptionDialogState extends ConsumerState<_ExceptionDialog> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
-        FilledButton(onPressed: _save, child: Text(owner ? 'سجّل' : 'ابعت للمالك')),
+        FilledButton(
+          key: const Key('save-exception'),
+          onPressed: _saving ? null : () => _save(live),
+          child: Text(owner ? 'سجّل' : 'ابعت للمالك'),
+        ),
       ],
     );
   }

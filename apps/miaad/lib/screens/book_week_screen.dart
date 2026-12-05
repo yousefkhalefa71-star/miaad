@@ -83,7 +83,6 @@ class _BookWeekScreenState extends ConsumerState<BookWeekScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                 child: Row(
                   children: [
-                    const Icon(Icons.chevron_right, color: MiaadColors.muted),
                     Expanded(
                       child: Text(
                         'الأسبوع: ${arabicShortDate(days.first)} – ${arabicShortDate(days.last)}',
@@ -91,7 +90,6 @@ class _BookWeekScreenState extends ConsumerState<BookWeekScreen> {
                         style: text.titleSmall,
                       ),
                     ),
-                    const Icon(Icons.chevron_left, color: MiaadColors.muted),
                   ],
                 ),
               ),

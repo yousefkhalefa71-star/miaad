@@ -15,11 +15,20 @@ class WeeklyReportScreen extends ConsumerWidget {
     final report = ref.watch(weeklyReportProvider);
     final days = operatingDays(report.weekStart);
     final text = Theme.of(context).textTheme;
+    final live = ref.watch(isLiveProvider);
+    final load = live ? ref.watch(liveWeekProvider) : null;
 
     return Scaffold(
       appBar: AppBar(
         title: Text('الكشف الأسبوعي — ${arabicShortDate(days.first)} إلى ${arabicShortDate(days.last)}'),
         actions: [
+          if (live)
+            IconButton(
+              key: const Key('reload-report'),
+              tooltip: 'تحديث',
+              icon: const Icon(Icons.refresh),
+              onPressed: () => ref.invalidate(liveWeekProvider),
+            ),
           TextButton.icon(
             key: const Key('copy-csv'),
             icon: const Icon(Icons.table_view),
@@ -36,6 +45,9 @@ class WeeklyReportScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
+          if (load?.isLoading ?? false) const LinearProgressIndicator(),
+          if (load?.error case final e?)
+            Text(messageForRpcError('$e'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
           Wrap(
             spacing: 16,
             runSpacing: 16,
@@ -112,6 +124,11 @@ class WeeklyReportScreen extends ConsumerWidget {
             '(السيرفر، الرسايل، الإدارة) وقبل عمولة بوابة الدفع.',
             style: text.bodySmall,
           ),
+          if (live)
+            Text(
+              'المحصّل = التحويلات والكاش المؤكدين لحجوزات الأسبوع ده. أجرة العربيات لسه أرقام تقديرية في التطبيق.',
+              style: text.bodySmall,
+            ),
         ],
       ),
     );

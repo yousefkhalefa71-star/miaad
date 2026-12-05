@@ -1,6 +1,7 @@
 import 'package:miaad_core/miaad_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../admin/data/money.dart';
 import '../admin/data/staff_session.dart' show StaffMember;
 
 import 'models.dart';
@@ -229,6 +230,92 @@ class SupabaseBookingRepository implements BookingRepository {
     await _db.rpc<dynamic>(
       'reject_payment',
       params: {'p_payment': await _submittedPayment(orderId), 'p_reason': reason},
+    );
+  });
+
+  // -------------------------------------------------------------------------
+  // Refunds and the weekly report (admin pages; not part of BookingRepository
+  // because the demo keeps these in the admin providers).
+  // -------------------------------------------------------------------------
+
+  /// Staff user id → role. Owners read every staff row; others only their own.
+  Future<Map<String, StaffRole>> _staffRoles() async {
+    final rows = await _db.from('staff').select('user_id, role');
+    return {for (final r in rows) r['user_id'] as String: StaffRole.values.byName(r['role'] as String)};
+  }
+
+  /// Refunds newest first; only those on orders of [weekStart] when given.
+  Future<List<Refund>> staffRefunds({DateTime? weekStart}) => _guard(() async {
+    var query = _db.from('refunds').select(refundSelect);
+    if (weekStart != null) query = query.eq('orders.week_start', formatDate(weekStart));
+    final rows = await query.order('created_at', ascending: false);
+    final roles = await _staffRoles();
+    return [for (final r in rows) refundFromRow(r, roles: roles)];
+  });
+
+  Future<void> staffMarkRefundPaid(String refundId) =>
+      _guard(() => _db.rpc<dynamic>('mark_refund_paid', params: {'p_refund': refundId}));
+
+  Future<void> staffApproveRefund(String refundId) =>
+      _guard(() => _db.rpc<dynamic>('approve_refund', params: {'p_refund': refundId}));
+
+  Future<void> staffRejectRefund(String refundId) =>
+      _guard(() => _db.rpc<dynamic>('reject_refund', params: {'p_refund': refundId}));
+
+  /// An exception refund on the order with [referenceCode] (whole order, no single day).
+  Future<void> staffRequestExceptionRefund({required String referenceCode, required num amount, required String reason}) =>
+      _guard(() async {
+        final order = await _db.from('orders').select('id').eq('reference_code', referenceCode).maybeSingle();
+        if (order == null) throw const RepositoryException('order_not_found');
+        await _db.rpc<dynamic>(
+          'request_exception_refund',
+          params: {'p_order': order['id'], 'p_booking': null, 'p_amount': amount, 'p_reason': reason},
+        );
+      });
+
+  /// Zones, paid bookings, confirmed payments and refunds for the week of [weekStart].
+  Future<LiveWeek> staffWeek(DateTime weekStart) => _guard(() async {
+    final route = await _route();
+    final days = operatingDays(weekStart);
+    final zoneRows = await _db
+        .from('zones')
+        .select(zoneSelect)
+        .eq('route_id', route)
+        .eq('is_active', true)
+        .order('sort_order');
+    final zones = [for (final r in zoneRows) zoneFromRow(r)];
+
+    final bookingRows = await _db
+        .from('bookings')
+        .select(weekBookingSelect)
+        .eq('route_id', route)
+        .eq('status', 'active')
+        .eq('orders.status', 'paid')
+        .gte('service_date', formatDate(days.first))
+        .lte('service_date', formatDate(days.last));
+    final bookings = [for (final r in bookingRows) adminBookingFromRow(r, zones)];
+    // A zone switched off after students booked it still needs vehicles.
+    for (final b in bookings) {
+      if (!zones.any((z) => z.name == b.zone.name)) zones.add(b.zone);
+    }
+
+    final paymentRows = await _db
+        .from('payments')
+        .select('method, amount, orders!inner(week_start, route_id)')
+        .eq('status', 'confirmed')
+        .eq('orders.week_start', formatDate(weekStart))
+        .eq('orders.route_id', route);
+    final collected = <PaymentMethod, num>{};
+    for (final p in paymentRows) {
+      final method = PaymentMethod.values.firstWhere((m) => m.wire == p['method']);
+      collected[method] = (collected[method] ?? 0) + (p['amount'] as num);
+    }
+
+    return LiveWeek(
+      zones: zones,
+      bookings: bookings,
+      collectedByMethod: collected,
+      refunds: await staffRefunds(weekStart: weekStart),
     );
   });
 }
