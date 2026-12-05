@@ -823,6 +823,11 @@ grant execute on all functions in schema public to authenticated;
 
 revoke all on all tables in schema public from anon;
 
+-- Newer Supabase projects no longer grant table access to `authenticated`
+-- by default, so grant it explicitly; RLS policies below decide which rows.
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
 -- Students never write money/booking tables directly; RPCs do.
 revoke insert, update, delete on public.orders, public.bookings, public.payments,
   public.refunds, public.audit_log, public.trip_issues
