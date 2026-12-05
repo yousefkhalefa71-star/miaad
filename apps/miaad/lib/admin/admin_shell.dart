@@ -44,9 +44,10 @@ class _AdminShellState extends ConsumerState<AdminShell> {
     final me = ref.watch(currentStaffProvider);
     // Signed out or suspended: the router is about to leave this page.
     if (me == null) return const SizedBox.shrink();
-    // Only the payments page reads the database so far; the rest show demo data.
+    // Payments, refunds and the weekly report read the database; the rest show demo data.
     // shortcut: staff are added with SQL (docs/supabase-setup.md step 6) until the staff page uses the staff RPCs.
     final live = ref.watch(repositoryProvider) is SupabaseBookingRepository;
+    const livePages = {Permission.reviewPayments, Permission.payOutPolicyRefund, Permission.viewWeeklyReport};
     final pages = [
       for (final p in _pages)
         if (can(me.role, p.$4) && !(live && p.$4 == Permission.manageStaff)) p,
@@ -136,7 +137,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
               index: index,
               children: [
                 for (final p in pages)
-                  live && p.$4 != Permission.reviewPayments
+                  live && !livePages.contains(p.$4)
                       ? Column(
                           children: [
                             MaterialBanner(

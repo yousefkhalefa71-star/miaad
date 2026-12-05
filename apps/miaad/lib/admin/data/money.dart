@@ -1,20 +1,35 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:miaad_core/miaad_core.dart';
 
+import '../../data/providers.dart' show repositoryProvider;
+import '../../data/repository.dart' show RepositoryException;
+import '../../data/supabase_mapping.dart';
+import '../../data/supabase_repository.dart';
 import 'admin_data.dart';
 import 'staff_session.dart';
+
+/// True when the app talks to Supabase; false for the in-memory demo.
+final isLiveProvider = Provider<bool>((ref) => ref.watch(repositoryProvider) is SupabaseBookingRepository);
+
+SupabaseBookingRepository? _liveRepo(Ref ref) => switch (ref.read(repositoryProvider)) {
+  final SupabaseBookingRepository r => r,
+  _ => null,
+};
 
 // ---------------------------------------------------------------------------
 // Refunds
 // ---------------------------------------------------------------------------
 
 enum RefundReason {
-  studentCancelBeforeCutoff('الطالب لغى قبل القفل', policy: true),
-  companyCancelled('رحلة اتلغت من عندنا', policy: true),
-  seatResold('الكرسي اتباع من قايمة الانتظار', policy: true),
-  exception('استثناء', policy: false);
+  studentCancelBeforeCutoff('student_cancel_before_cutoff', 'الطالب لغى قبل القفل', policy: true),
+  companyCancelled('company_cancelled', 'رحلة اتلغت من عندنا', policy: true),
+  seatResold('seat_resold', 'الكرسي اتباع من قايمة الانتظار', policy: true),
+  exception('exception', 'استثناء', policy: false);
 
-  const RefundReason(this.label, {required this.policy});
+  const RefundReason(this.wire, this.label, {required this.policy});
+
+  /// The `reason` stored for policy refunds. Exceptions store the staff's own words.
+  final String wire;
   final String label;
 
   /// Policy refunds can be paid out by any staff; exceptions need an owner.
@@ -22,12 +37,13 @@ enum RefundReason {
 }
 
 enum RefundStatus {
-  awaitingOwner('مستني موافقة المالك'),
-  pending('مطلوب ترجيعه'),
-  paidOut('اترجّع'),
-  rejected('مرفوض');
+  awaitingOwner('awaiting_owner', 'مستني موافقة المالك'),
+  pending('pending', 'مطلوب ترجيعه'),
+  paidOut('paid_out', 'اترجّع'),
+  rejected('rejected', 'مرفوض');
 
-  const RefundStatus(this.label);
+  const RefundStatus(this.wire, this.label);
+  final String wire;
   final String label;
 }
 
@@ -75,6 +91,42 @@ class Refund {
   );
 }
 
+/// Columns for [refundFromRow]: the refund, its order, the student and how they paid.
+const refundSelect =
+    'id, amount, reason, policy_based, status, approved_by, paid_out_by, created_at, '
+    'orders!inner(reference_code, week_start, profiles(full_name, phone), payments(method, status))';
+
+/// A `public.refunds` row selected with [refundSelect]. [roles] maps staff
+/// user ids to roles (owners can read every staff row, others only their own).
+Refund refundFromRow(Row r, {Map<String, StaffRole> roles = const {}}) {
+  final order = r['orders'] as Row;
+  final student = order['profiles'] as Row?;
+  final payments = (order['payments'] as List? ?? const []).cast<Row>();
+  final paid = payments.where((p) => p['status'] == 'confirmed').firstOrNull ?? payments.firstOrNull;
+  final policy = r['policy_based'] as bool;
+  final text = r['reason'] as String;
+  final reason = policy
+      ? RefundReason.values.firstWhere((x) => x.policy && x.wire == text, orElse: () => RefundReason.companyCancelled)
+      : RefundReason.exception;
+  final phone = student?['phone'] as String?;
+  return Refund(
+    id: r['id'] as String,
+    studentName: student?['full_name'] as String? ?? 'طالب',
+    phone: phone == null ? '' : e164(phone),
+    referenceCode: order['reference_code'] as String,
+    amount: r['amount'] as num,
+    method: paid == null
+        ? PaymentMethod.instapay
+        : PaymentMethod.values.firstWhere((m) => m.wire == paid['method'], orElse: () => PaymentMethod.instapay),
+    reason: reason,
+    status: RefundStatus.values.firstWhere((s) => s.wire == r['status']),
+    note: policy ? '' : text,
+    // Only owners approve, so an approver is always an owner.
+    approvedBy: r['approved_by'] == null ? null : StaffRole.owner,
+    paidOutBy: roles[r['paid_out_by']],
+  );
+}
+
 class RefundRuleError implements Exception {
   const RefundRuleError(this.message);
   final String message;
@@ -82,6 +134,11 @@ class RefundRuleError implements Exception {
   String toString() => message;
 }
 
+/// Every refund in the database, newest first (Supabase only).
+final liveRefundsProvider = FutureProvider<List<Refund>>((ref) => _liveRepo(ref)!.staffRefunds());
+
+/// With Supabase the list comes from [liveRefundsProvider] and every action is
+/// an RPC (the database enforces the same rules); the demo keeps it in memory.
 class RefundsNotifier extends Notifier<List<Refund>> {
   /// Role of the signed-in staff member, read fresh from the staff list.
   StaffRole get _role {
@@ -90,8 +147,26 @@ class RefundsNotifier extends Notifier<List<Refund>> {
     return me.role;
   }
 
+  /// Runs an RPC, turns its error into a [RefundRuleError], then reloads.
+  Future<void> _rpc(Future<void> Function(SupabaseBookingRepository repo) call) async {
+    try {
+      await call(_liveRepo(ref)!);
+    } on RepositoryException catch (e) {
+      throw RefundRuleError(messageForRpcError(e.code));
+    } finally {
+      ref
+        ..invalidate(liveRefundsProvider)
+        ..invalidate(liveWeekProvider);
+    }
+  }
+
   @override
-  List<Refund> build() => const [
+  List<Refund> build() {
+    if (ref.watch(isLiveProvider)) return ref.watch(liveRefundsProvider).value ?? const [];
+    return _demo;
+  }
+
+  static const _demo = [
     Refund(
       id: 'r1',
       studentName: 'مريم علي',
@@ -136,7 +211,8 @@ class RefundsNotifier extends Notifier<List<Refund>> {
 
   /// Mark money as sent back. Any staff for policy refunds; exceptions only
   /// after an owner approved them.
-  void markPaidOut(String id) {
+  Future<void> markPaidOut(String id) async {
+    if (ref.read(isLiveProvider)) return _rpc((repo) => repo.staffMarkRefundPaid(id));
     final i = _index(id);
     final r = state[i];
     if (r.status != RefundStatus.pending) throw const RefundRuleError('الاسترداد ده مش مستني ترجيع.');
@@ -146,34 +222,47 @@ class RefundsNotifier extends Notifier<List<Refund>> {
     _replace(i, r.copyWith(status: RefundStatus.paidOut, paidOutBy: _role));
   }
 
-  void approve(String id) {
-    if (!can(_role, Permission.approveExceptionRefund))
+  Future<void> approve(String id) async {
+    if (!can(_role, Permission.approveExceptionRefund)) {
       throw const RefundRuleError('الموافقة على الاستثناء للمالك بس.');
+    }
+    if (ref.read(isLiveProvider)) return _rpc((repo) => repo.staffApproveRefund(id));
     final i = _index(id);
     if (state[i].status != RefundStatus.awaitingOwner) throw const RefundRuleError('مش مستني موافقة.');
     _replace(i, state[i].copyWith(status: RefundStatus.pending, approvedBy: StaffRole.owner));
   }
 
-  void reject(String id) {
+  Future<void> reject(String id) async {
     if (!can(_role, Permission.approveExceptionRefund)) throw const RefundRuleError('رفض الاستثناء للمالك بس.');
+    if (ref.read(isLiveProvider)) return _rpc((repo) => repo.staffRejectRefund(id));
     final i = _index(id);
     if (state[i].status != RefundStatus.awaitingOwner) throw const RefundRuleError('مش مستني موافقة.');
     _replace(i, state[i].copyWith(status: RefundStatus.rejected));
   }
 
   /// A refund outside the policy. An owner's request is approved at once;
-  /// an assistant's waits for an owner.
-  void requestException({
+  /// an assistant's waits for an owner. With Supabase the student, phone and
+  /// payment method come from the order with [referenceCode].
+  Future<void> requestException({
     required String studentName,
     required String phone,
     required String referenceCode,
     required num amount,
     required PaymentMethod method,
     required String note,
-  }) {
+  }) async {
     if (amount <= 0) throw const RefundRuleError('المبلغ لازم يكون أكبر من صفر.');
     if (note.trim().isEmpty) throw const RefundRuleError('اكتب سبب الاستثناء.');
     final owner = can(_role, Permission.approveExceptionRefund);
+    if (ref.read(isLiveProvider)) {
+      return _rpc(
+        (repo) => repo.staffRequestExceptionRefund(
+          referenceCode: normalizeReferenceCode(referenceCode),
+          amount: amount,
+          reason: note.trim(),
+        ),
+      );
+    }
     state = [
       ...state,
       Refund(
@@ -193,6 +282,12 @@ class RefundsNotifier extends Notifier<List<Refund>> {
 }
 
 final refundsProvider = NotifierProvider<RefundsNotifier, List<Refund>>(RefundsNotifier.new);
+
+/// "123456", "mi-123456" → "MI-123456".
+String normalizeReferenceCode(String code) {
+  final c = code.trim().toUpperCase();
+  return c.startsWith('MI-') ? c : 'MI-$c';
+}
 
 // ---------------------------------------------------------------------------
 // Weekly report: collections, refunds, what we owe the operator
@@ -260,12 +355,15 @@ class WeeklyReport {
   }
 }
 
+/// [collectedByMethod] is the money actually received (confirmed payments);
+/// without it, the active bookings' prices stand in for it (demo).
 WeeklyReport buildWeeklyReport({
   required DateTime weekStart,
   required List<AdminBooking> bookings,
   required List<Refund> refunds,
   required FleetPlanner planner,
   required List<Zone> zones,
+  Map<PaymentMethod, num>? collectedByMethod,
 }) {
   final days = <DayLine>[];
   final byMethod = <PaymentMethod, num>{};
@@ -273,7 +371,7 @@ WeeklyReport buildWeeklyReport({
     final today = bookings.where((b) => b.date == day).toList();
     final plan = <VehicleOption, int>{};
     for (final zone in zones) {
-      final n = today.where((b) => b.zone == zone).length;
+      final n = today.where((b) => b.zone.name == zone.name).length;
       for (final e in planner.cheapestFor(n).vehicles.entries) {
         plan[e.key] = (plan[e.key] ?? 0) + e.value;
       }
@@ -286,7 +384,7 @@ WeeklyReport buildWeeklyReport({
   return WeeklyReport(
     weekStart: weekStart,
     days: days,
-    collectedByMethod: byMethod,
+    collectedByMethod: collectedByMethod ?? byMethod,
     refundsPaidOut: refunds.where((r) => r.status == RefundStatus.paidOut).fold<num>(0, (s, r) => s + r.amount),
     refundsOutstanding: refunds
         .where((r) => r.status == RefundStatus.pending || r.status == RefundStatus.awaitingOwner)
@@ -294,12 +392,83 @@ WeeklyReport buildWeeklyReport({
   );
 }
 
-final weeklyReportProvider = Provider<WeeklyReport>(
-  (ref) => buildWeeklyReport(
-    weekStart: bookableWeek(ref.watch(clockProvider)()),
+/// One week as stored in Supabase, ready for [buildWeeklyReport].
+class LiveWeek {
+  const LiveWeek({required this.zones, required this.bookings, required this.collectedByMethod, required this.refunds});
+  final List<Zone> zones;
+
+  /// Active days of paid orders.
+  final List<AdminBooking> bookings;
+
+  /// Confirmed payments for the week's orders.
+  final Map<PaymentMethod, num> collectedByMethod;
+
+  /// Refunds on the week's orders.
+  final List<Refund> refunds;
+}
+
+/// Columns for [zoneFromRow].
+const zoneSelect = 'name, departure_time, sort_order, stops(name, sort_order, is_active)';
+
+Zone zoneFromRow(Row r) {
+  final stops = [
+    for (final s in (r['stops'] as List? ?? const []).cast<Row>())
+      if (s['is_active'] != false) s,
+  ]..sort((a, b) => (a['sort_order'] as int).compareTo(b['sort_order'] as int));
+  return Zone(r['name'] as String, shortTime(r['departure_time'] as String), [for (final s in stops) s['name'] as String]);
+}
+
+/// Columns for [adminBookingFromRow]: the day, who, where, and how the order was paid.
+const weekBookingSelect =
+    'service_date, price, profiles(full_name, phone), stops(name, zones(name)), return_slots(is_main), '
+    'orders!inner(status, payments(method, status))';
+
+/// A `public.bookings` row selected with [weekBookingSelect]; its zone is looked up in [zones] by name.
+AdminBooking adminBookingFromRow(Row r, List<Zone> zones) {
+  final stop = r['stops'] as Row;
+  final zoneName = (stop['zones'] as Row)['name'] as String;
+  final student = r['profiles'] as Row?;
+  final payments = ((r['orders'] as Row)['payments'] as List? ?? const []).cast<Row>();
+  final paid = payments.where((p) => p['status'] == 'confirmed').firstOrNull;
+  final phone = student?['phone'] as String?;
+  return AdminBooking(
+    studentName: student?['full_name'] as String? ?? 'طالب',
+    phone: phone == null ? '' : e164(phone),
+    date: parseDate(r['service_date'] as String),
+    zone: zones.where((z) => z.name == zoneName).firstOrNull ?? Zone(zoneName, '', [stop['name'] as String]),
+    stop: stop['name'] as String,
+    returnTime: (r['return_slots'] as Row?)?['is_main'] == false ? ReturnTime.early : ReturnTime.main,
+    method: paid == null
+        ? PaymentMethod.instapay
+        : PaymentMethod.values.firstWhere((m) => m.wire == paid['method'], orElse: () => PaymentMethod.instapay),
+    price: r['price'] as num,
+  );
+}
+
+/// The bookable week from Supabase (Supabase only).
+final liveWeekProvider = FutureProvider<LiveWeek>(
+  (ref) => _liveRepo(ref)!.staffWeek(bookableWeek(ref.watch(clockProvider)())),
+);
+
+final weeklyReportProvider = Provider<WeeklyReport>((ref) {
+  final weekStart = bookableWeek(ref.watch(clockProvider)());
+  final planner = FleetPlanner(vehicleOptions);
+  if (ref.watch(isLiveProvider)) {
+    final week = ref.watch(liveWeekProvider).value;
+    return buildWeeklyReport(
+      weekStart: weekStart,
+      bookings: week?.bookings ?? const [],
+      refunds: week?.refunds ?? const [],
+      planner: planner,
+      zones: week?.zones ?? const [],
+      collectedByMethod: week?.collectedByMethod ?? const {},
+    );
+  }
+  return buildWeeklyReport(
+    weekStart: weekStart,
     bookings: ref.watch(weekBookingsProvider),
     refunds: ref.watch(refundsProvider),
-    planner: FleetPlanner(vehicleOptions),
+    planner: planner,
     zones: demoZones,
-  ),
-);
+  );
+});
