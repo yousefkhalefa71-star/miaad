@@ -35,6 +35,18 @@ abstract interface class BookingRepository {
 
   /// Cancel one day before the weekly cutoff. Paid days become a refund due.
   Future<WeekOrder> cancelDay({required String orderId, required DateTime date});
+
+  // Staff only: the database refuses these for anyone not in the staff table.
+
+  /// Orders waiting for cash or for a transfer check, oldest first.
+  Future<List<StaffOrder>> staffOrdersAwaitingPayment();
+
+  /// Cash handed over in person; [amount] must equal the order total.
+  Future<void> staffRecordCash(String orderId, num amount);
+  Future<void> staffConfirmTransfer(String orderId);
+
+  /// The student sees [reason] and is asked to pay again.
+  Future<void> staffRejectTransfer(String orderId, String reason);
 }
 
 /// Thrown with the same codes the database raises, so the UI handles both alike.
@@ -199,11 +211,18 @@ class DemoBookingRepository implements BookingRepository {
   // reject_payment and record_cash_payment).
   // -------------------------------------------------------------------------
 
-  /// Orders still waiting for money or for a transfer check, newest first.
-  List<StaffOrder> staffOrdersAwaitingPayment() => [
-    for (final o in _orders.reversed)
+  @override
+  Future<List<StaffOrder>> staffOrdersAwaitingPayment() async => [
+    for (final o in _orders)
       if (o.status == OrderStatus.pendingPayment || o.status == OrderStatus.paymentSubmitted)
-        StaffOrder(order: o, student: _accounts[_orderOwner[o.id]], transfer: _transfers[o.id]),
+        StaffOrder(
+          orderId: o.id,
+          referenceCode: o.referenceCode,
+          total: o.total,
+          status: o.status,
+          studentName: _accounts[_orderOwner[o.id]]?.fullName ?? 'طالب',
+          transfer: o.status == OrderStatus.paymentSubmitted ? _transfers[o.id] : null,
+        ),
   ];
 
   int _staffIndex(String orderId) {
@@ -212,23 +231,25 @@ class DemoBookingRepository implements BookingRepository {
     return i;
   }
 
-  /// Cash handed over in person: the order is paid at once.
-  void staffRecordCash(String orderId) {
+  @override
+  Future<void> staffRecordCash(String orderId, num amount) async {
     final i = _staffIndex(orderId);
     if (_orders[i].status != OrderStatus.pendingPayment) throw const RepositoryException('order_not_awaiting_payment');
+    if (amount != _orders[i].total) throw const RepositoryException('amount_mismatch');
     _orders[i] = _orders[i].copyWith(status: OrderStatus.paid);
   }
 
-  void staffConfirmTransfer(String orderId) {
+  @override
+  Future<void> staffConfirmTransfer(String orderId) async {
     final i = _staffIndex(orderId);
-    if (_orders[i].status != OrderStatus.paymentSubmitted) throw const RepositoryException('payment_not_submitted');
+    if (_orders[i].status != OrderStatus.paymentSubmitted) throw const RepositoryException('payment_not_pending');
     _orders[i] = _orders[i].copyWith(status: OrderStatus.paid);
   }
 
-  /// The student is asked to pay again (status back to awaiting payment).
-  void staffRejectTransfer(String orderId) {
+  @override
+  Future<void> staffRejectTransfer(String orderId, String reason) async {
     final i = _staffIndex(orderId);
-    if (_orders[i].status != OrderStatus.paymentSubmitted) throw const RepositoryException('payment_not_submitted');
+    if (_orders[i].status != OrderStatus.paymentSubmitted) throw const RepositoryException('payment_not_pending');
     _orders[i] = _orders[i].copyWith(status: OrderStatus.pendingPayment);
   }
 
@@ -237,12 +258,23 @@ class DemoBookingRepository implements BookingRepository {
       _orders[_staffIndex(orderId)] = _orders[_staffIndex(orderId)].copyWith(status: OrderStatus.paid);
 }
 
-/// An order as staff see it: with the student who made it.
+/// An order as staff see it on the payments page.
 class StaffOrder {
-  const StaffOrder({required this.order, required this.student, this.transfer});
-  final WeekOrder order;
-  final StudentProfile? student;
+  const StaffOrder({
+    required this.orderId,
+    required this.referenceCode,
+    required this.total,
+    required this.status,
+    required this.studentName,
+    this.transfer,
+  });
 
-  /// The transfer the student reported, when there is one.
+  final String orderId;
+  final String referenceCode;
+  final num total;
+  final OrderStatus status;
+  final String studentName;
+
+  /// The transfer waiting for a check, when there is one.
   final ({PaymentMethod method, String ref})? transfer;
 }

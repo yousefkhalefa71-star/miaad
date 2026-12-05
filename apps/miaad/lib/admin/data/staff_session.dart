@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:miaad_core/miaad_core.dart';
 
+import '../../data/providers.dart' show repositoryProvider;
+import '../../data/supabase_repository.dart';
+
 /// Who works for Miaad and in which role. In production this is the `staff`
 /// table, written only by owners through RPCs; here it is demo data in memory.
 class StaffMember {
@@ -40,8 +43,14 @@ const demoStaff = [
 ];
 
 class StaffDirectoryNotifier extends Notifier<List<StaffMember>> {
+  /// With Supabase the only member the app knows is the signed-in one, read
+  /// from the `staff` table; the demo list is never used there, so a real
+  /// phone that matches a demo number gets no admin access.
   @override
-  List<StaffMember> build() => demoStaff;
+  List<StaffMember> build() => switch (ref.watch(repositoryProvider)) {
+    final SupabaseBookingRepository r => [?r.currentStaff],
+    _ => demoStaff,
+  };
 
   /// The signed-in member, looked up in this directory's own state (reading
   /// [currentStaffProvider] here would be a circular dependency).
@@ -104,18 +113,30 @@ final staffDirectoryProvider = NotifierProvider<StaffDirectoryNotifier, List<Sta
 /// always read from the directory, so a role change or suspension applies at once.
 class StaffSessionNotifier extends Notifier<String?> {
   @override
-  String? build() => null;
+  String? build() => switch (ref.watch(repositoryProvider)) {
+    final SupabaseBookingRepository r => r.currentStaff?.id,
+    _ => null,
+  };
 
   /// Called after the phone code is verified (one sign-in for the whole app).
   /// Returns true when [phone] belongs to an active staff member.
   bool signInIfStaff(String phone) {
+    if (ref.read(repositoryProvider) case final SupabaseBookingRepository r) {
+      // The repository already read the staff row while verifying the code.
+      ref.invalidate(staffDirectoryProvider);
+      state = r.currentStaff?.id;
+      return state != null;
+    }
     final normalized = normalizeEgyptianMobile(phone);
     final member = ref.read(staffDirectoryProvider).where((m) => m.phone == normalized && m.active).firstOrNull;
     state = member?.id;
     return member != null;
   }
 
-  void signOut() => state = null;
+  void signOut() {
+    state = null;
+    ref.invalidate(staffDirectoryProvider);
+  }
 
   /// Tests only.
   void debugSignInAs(StaffRole role) =>

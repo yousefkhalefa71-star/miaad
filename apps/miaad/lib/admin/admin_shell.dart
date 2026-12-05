@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:miaad_core/miaad_core.dart';
 
 import '../data/providers.dart';
+import '../data/supabase_repository.dart';
 import 'data/staff_session.dart';
 import 'screens/bookings_screen.dart';
 import 'screens/dashboard_screen.dart';
@@ -43,9 +44,12 @@ class _AdminShellState extends ConsumerState<AdminShell> {
     final me = ref.watch(currentStaffProvider);
     // Signed out or suspended: the router is about to leave this page.
     if (me == null) return const SizedBox.shrink();
+    // Only the payments page reads the database so far; the rest show demo data.
+    // shortcut: staff are added with SQL (docs/supabase-setup.md step 6) until the staff page uses the staff RPCs.
+    final live = ref.watch(repositoryProvider) is SupabaseBookingRepository;
     final pages = [
       for (final p in _pages)
-        if (can(me.role, p.$4)) p,
+        if (can(me.role, p.$4) && !(live && p.$4 == Permission.manageStaff)) p,
     ];
     final index = _index.clamp(0, pages.length - 1);
 
@@ -128,7 +132,23 @@ class _AdminShellState extends ConsumerState<AdminShell> {
             ),
           ),
           Expanded(
-            child: IndexedStack(index: index, children: [for (final p in pages) p.$3]),
+            child: IndexedStack(
+              index: index,
+              children: [
+                for (final p in pages)
+                  live && p.$4 != Permission.reviewPayments
+                      ? Column(
+                          children: [
+                            MaterialBanner(
+                              content: const Text('بيانات تجريبية — الصفحة دي لسه مش متوصلة بقاعدة البيانات.'),
+                              actions: const [SizedBox.shrink()],
+                            ),
+                            Expanded(child: p.$3),
+                          ],
+                        )
+                      : p.$3,
+              ],
+            ),
           ),
         ],
       ),

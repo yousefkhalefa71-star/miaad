@@ -49,6 +49,12 @@ const rpcErrorMessages = <String, String>{
   'university_required': 'اكتب اسم جامعتك.',
   'booking_not_active': 'اليوم ده مش محجوز.',
   'order_not_awaiting_payment': 'الحجز ده مش مستني دفع.',
+  // Staff
+  'forbidden': 'مش مسموحلك تعمل ده.',
+  'amount_mismatch': 'المبلغ مش مطابق لإجمالي الحجز.',
+  'payment_not_pending': 'التحويل ده اتراجع قبل كده.',
+  'payment_not_found': 'التحويل مش موجود.',
+  'order_not_found': 'الحجز مش موجود.',
 };
 
 String messageForRpcError(String raw) {

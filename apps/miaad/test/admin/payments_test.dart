@@ -21,6 +21,7 @@ void main() {
         ),
       ),
     );
+    await tester.pump(); // orders load asynchronously
     return container;
   }
 

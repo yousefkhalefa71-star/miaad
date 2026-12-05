@@ -33,8 +33,8 @@ class _UnpaidOrder {
 
 /// The assistant's main screen: record cash handed over in person, and match
 /// each transfer against the bank/wallet app before confirming it.
-/// Demo rows until the database is connected (then: record_cash_payment,
-/// confirm_payment and reject_payment, which also log who did it).
+/// With Supabase: record_cash_payment, confirm_payment and reject_payment,
+/// which also log who did it. The demo adds a few sample rows.
 class PaymentsReviewScreen extends ConsumerStatefulWidget {
   const PaymentsReviewScreen({super.key});
 
@@ -43,39 +43,68 @@ class PaymentsReviewScreen extends ConsumerStatefulWidget {
 }
 
 class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
-  final _transfers = [
-    _Transfer('أحمد محمود', 'MI-482113', PaymentMethod.instapay, '7731920045', 600),
-    _Transfer('مريم علي', 'MI-093551', PaymentMethod.wallet, '010288811', 480),
-    _Transfer('يوسف حسن', 'MI-771204', PaymentMethod.instapay, '7731920102', 720),
-  ];
-
-  final _unpaid = [
-    _UnpaidOrder('MI-120045', 'سارة السيد', 360),
-    _UnpaidOrder('MI-300871', 'كريم منصور', 720),
-    _UnpaidOrder('MI-554019', 'هبة فؤاد', 240),
-  ];
-
+  final _transfers = <_Transfer>[];
+  final _unpaid = <_UnpaidOrder>[];
   final _code = TextEditingController();
   String? _codeError;
+  bool _loading = true;
+  String? _loadError;
 
-  /// Demo: the shared in-memory store stands in for the database.
-  DemoBookingRepository? get _demo => switch (ref.read(repositoryProvider)) {
-    final DemoBookingRepository r => r,
-    _ => null,
-  };
+  BookingRepository get _repo => ref.read(repositoryProvider);
 
   @override
   void initState() {
     super.initState();
-    // Orders students made in this app come first.
-    for (final s in (_demo?.staffOrdersAwaitingPayment() ?? const <StaffOrder>[]).reversed) {
-      final name = s.student?.fullName ?? 'طالب';
-      final o = s.order;
-      if (o.status == OrderStatus.pendingPayment) {
-        _unpaid.insert(0, _UnpaidOrder(o.referenceCode, name, o.total, orderId: o.id));
-      } else if (s.transfer case final t?) {
-        _transfers.insert(0, _Transfer(name, o.referenceCode, t.method, t.ref, o.total, orderId: o.id));
+    if (_repo is DemoBookingRepository) {
+      // Sample rows so the demo has something to look at.
+      _transfers.addAll([
+        _Transfer('أحمد محمود', 'MI-482113', PaymentMethod.instapay, '7731920045', 600),
+        _Transfer('مريم علي', 'MI-093551', PaymentMethod.wallet, '010288811', 480),
+        _Transfer('يوسف حسن', 'MI-771204', PaymentMethod.instapay, '7731920102', 720),
+      ]);
+      _unpaid.addAll([
+        _UnpaidOrder('MI-120045', 'سارة السيد', 360),
+        _UnpaidOrder('MI-300871', 'كريم منصور', 720),
+        _UnpaidOrder('MI-554019', 'هبة فؤاد', 240),
+      ]);
+    }
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final orders = await _repo.staffOrdersAwaitingPayment();
+      if (!mounted) return;
+      setState(() {
+        // Real orders first, newest on top.
+        for (final o in orders.reversed) {
+          if (o.status == OrderStatus.pendingPayment) {
+            _unpaid.insert(0, _UnpaidOrder(o.referenceCode, o.studentName, o.total, orderId: o.orderId));
+          } else if (o.transfer case final t?) {
+            _transfers.insert(0, _Transfer(o.studentName, o.referenceCode, t.method, t.ref, o.total, orderId: o.orderId));
+          }
+        }
+        _loading = false;
+      });
+    } on RepositoryException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadError = messageForRpcError(e.code);
+      });
+    }
+  }
+
+  /// Runs [action] against the database; shows the error and returns false if it fails.
+  Future<bool> _run(Future<void> Function() action) async {
+    try {
+      await action();
+      return true;
+    } on RepositoryException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(messageForRpcError(e.code))));
       }
+      return false;
     }
   }
 
@@ -94,8 +123,9 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
     return _unpaid.where((o) => o.code == full && o.recordedBy == null).firstOrNull;
   }
 
-  void _recordCash(_UnpaidOrder order) {
-    if (order.orderId case final id?) _demo?.staffRecordCash(id);
+  Future<void> _recordCash(_UnpaidOrder order) async {
+    if (order.orderId case final id? when !await _run(() => _repo.staffRecordCash(id, order.amount))) return;
+    if (!mounted) return;
     setState(() {
       order
         ..recordedBy = _me
@@ -110,7 +140,8 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
   Future<void> _reject(_Transfer t) async {
     final reason = await showDialog<String>(context: context, builder: (_) => const _RejectDialog());
     if (reason == null) return;
-    if (t.orderId case final id?) _demo?.staffRejectTransfer(id);
+    if (t.orderId case final id? when !await _run(() => _repo.staffRejectTransfer(id, reason))) return;
+    if (!mounted) return;
     setState(() => t.decision = 'مرفوض ($reason) — $_me');
   }
 
@@ -131,8 +162,9 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
               OutlinedButton(onPressed: () => _reject(r), child: const Text('رفض')),
               const SizedBox(width: 8),
               FilledButton(
-                onPressed: () {
-                  if (r.orderId case final id?) _demo?.staffConfirmTransfer(id);
+                onPressed: () async {
+                  if (r.orderId case final id? when !await _run(() => _repo.staffConfirmTransfer(id))) return;
+                  if (!mounted) return;
                   setState(() => r.decision = 'مؤكد — $_me');
                 },
                 child: const Text('تأكيد'),
@@ -177,6 +209,8 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
+          if (_loading) const LinearProgressIndicator(),
+          if (_loadError case final e?) Text(e, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           Text('تسجيل كاش', style: text.titleLarge),
           const SizedBox(height: 4),
           const Text('الطالب يقولك كود الحجز. سجّل المبلغ بعد ما تستلمه بس — الحجز بيتأكد فورًا.'),

@@ -1,6 +1,8 @@
 import 'package:miaad_core/miaad_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../admin/data/staff_session.dart' show StaffMember;
+
 import 'models.dart';
 import 'repository.dart';
 import 'supabase_mapping.dart';
@@ -13,6 +15,9 @@ class SupabaseBookingRepository implements BookingRepository {
   final SupabaseClient _db;
   StudentProfile? _profile;
   String? _routeId;
+
+  /// Set when the signed-in user is in the staff table (role comes from there).
+  StaffMember? currentStaff;
 
   GoTrueClient get _auth => _db.auth;
 
@@ -27,10 +32,21 @@ class SupabaseBookingRepository implements BookingRepository {
     final uid = _auth.currentUser?.id;
     if (uid == null) {
       _profile = null;
+      currentStaff = null;
       return;
     }
     final row = await _db.from('profiles').select().eq('id', uid).maybeSingle();
     _profile = row == null ? null : profileFromRow(row);
+    // RLS lets every user read their own staff row only.
+    final staff = await _db.from('staff').select('role, display_name').eq('user_id', uid).maybeSingle();
+    currentStaff = staff == null
+        ? null
+        : StaffMember(
+            id: uid,
+            name: staff['display_name'] as String,
+            phone: currentPhone ?? '',
+            role: StaffRole.values.byName(staff['role'] as String),
+          );
   }
 
   /// V1 has one route (Shorouk); pick the active one.
@@ -89,6 +105,7 @@ class SupabaseBookingRepository implements BookingRepository {
   Future<void> signOut() async {
     await _auth.signOut();
     _profile = null;
+    currentStaff = null;
   }
 
   @override
@@ -175,5 +192,43 @@ class SupabaseBookingRepository implements BookingRepository {
     if (booking == null) throw const RepositoryException('booking_not_active');
     await _db.rpc<dynamic>('cancel_booking', params: {'p_booking': booking['id']});
     return _order(orderId);
+  });
+
+  @override
+  Future<List<StaffOrder>> staffOrdersAwaitingPayment() => _guard(() async {
+    final rows = await _db
+        .from('orders')
+        .select(staffOrderSelect)
+        .inFilter('status', ['pending_payment', 'payment_submitted'])
+        .order('created_at');
+    return [for (final r in rows) staffOrderFromRow(r)];
+  });
+
+  @override
+  Future<void> staffRecordCash(String orderId, num amount) =>
+      _guard(() => _db.rpc<dynamic>('record_cash_payment', params: {'p_order': orderId, 'p_amount': amount}));
+
+  Future<String> _submittedPayment(String orderId) async {
+    final row = await _db
+        .from('payments')
+        .select('id')
+        .eq('order_id', orderId)
+        .eq('status', 'submitted')
+        .maybeSingle();
+    if (row == null) throw const RepositoryException('payment_not_found');
+    return row['id'] as String;
+  }
+
+  @override
+  Future<void> staffConfirmTransfer(String orderId) => _guard(() async {
+    await _db.rpc<dynamic>('confirm_payment', params: {'p_payment': await _submittedPayment(orderId)});
+  });
+
+  @override
+  Future<void> staffRejectTransfer(String orderId, String reason) => _guard(() async {
+    await _db.rpc<dynamic>(
+      'reject_payment',
+      params: {'p_payment': await _submittedPayment(orderId), 'p_reason': reason},
+    );
   });
 }

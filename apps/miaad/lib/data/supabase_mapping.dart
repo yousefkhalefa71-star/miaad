@@ -1,6 +1,7 @@
 import 'package:miaad_core/miaad_core.dart';
 
 import 'models.dart';
+import 'repository.dart' show StaffOrder;
 
 /// Pure conversions between Supabase rows (JSON maps) and app models.
 /// Kept free of the Supabase client so they can be unit-tested.
@@ -93,3 +94,29 @@ const orderSelect =
     'id, week_start, reference_code, status, pay_by, total_amount, created_at, '
     'bookings(id, service_date, status, price, return_slot_id, stops(id, name, zones(name, departure_time))), '
     'refunds(amount, status)';
+
+/// Staff payments page: the order, who made it, and any transfer to check.
+const staffOrderSelect =
+    'id, reference_code, total_amount, status, created_at, '
+    'profiles(full_name), payments(method, transaction_ref, status)';
+
+StaffOrder staffOrderFromRow(Row r) {
+  final status = OrderStatus.fromWire(r['status'] as String);
+  final submitted = [
+    for (final p in (r['payments'] as List? ?? const []).cast<Row>())
+      if (p['status'] == 'submitted') p,
+  ];
+  return StaffOrder(
+    orderId: r['id'] as String,
+    referenceCode: r['reference_code'] as String,
+    total: r['total_amount'] as num,
+    status: status,
+    studentName: (r['profiles'] as Row?)?['full_name'] as String? ?? 'طالب',
+    transfer: submitted.isEmpty
+        ? null
+        : (
+            method: PaymentMethod.values.firstWhere((m) => m.wire == submitted.first['method']),
+            ref: submitted.first['transaction_ref'] as String? ?? '',
+          ),
+  );
+}

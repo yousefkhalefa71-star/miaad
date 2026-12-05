@@ -86,4 +86,25 @@ void main() {
     expect(e164('201012345678'), '+201012345678');
     expect(e164('+201012345678'), '+201012345678');
   });
+
+  test('staff order row: only the submitted payment counts as the transfer', () {
+    final o = staffOrderFromRow({
+      'id': 'o1',
+      'reference_code': 'MI-100200',
+      'total_amount': 240,
+      'status': 'payment_submitted',
+      'profiles': {'full_name': 'سارة'},
+      'payments': [
+        {'method': 'instapay', 'transaction_ref': 'OLD', 'status': 'rejected'},
+        {'method': 'wallet', 'transaction_ref': 'W-1', 'status': 'submitted'},
+      ],
+    });
+    expect(o.studentName, 'سارة');
+    expect(o.status, OrderStatus.paymentSubmitted);
+    expect(o.transfer, (method: PaymentMethod.wallet, ref: 'W-1'));
+    final cash = staffOrderFromRow({
+      'id': 'o2', 'reference_code': 'MI-1', 'total_amount': 120, 'status': 'pending_payment', 'payments': [],
+    });
+    expect(cash.transfer, isNull);
+  });
 }

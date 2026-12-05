@@ -10,7 +10,7 @@ create schema if not exists private;
 -- ---------------------------------------------------------------------
 -- Enums
 -- ---------------------------------------------------------------------
-create type public.staff_role        as enum ('owner', 'assistant');
+create type public.staff_role        as enum ('owner', 'manager', 'assistant');
 create type public.account_status    as enum ('active', 'suspended');
 create type public.carrier_of_record as enum ('company', 'operator');
 create type public.vehicle_kind      as enum ('microbus', 'high_roof', 'bus');

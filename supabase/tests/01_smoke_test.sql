@@ -56,3 +56,42 @@ select status from public.cancel_booking(
 reset role;
 select r.amount, r.status from public.refunds r join t_order t on t.id = r.order_id;
 select action, table_name from public.audit_log order by 1, 2;
+
+-- ===== assistant: the payments screen (cash + transfer review) =====
+insert into auth.users (id, phone) values ('33333333-3333-3333-3333-333333333333', '201000000003');
+insert into public.staff (user_id, role, display_name)
+values ('33333333-3333-3333-3333-333333333333', 'assistant', 'مساعد');
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+create temp table t_cash as
+select o.* from t_ctx c, public.create_order(c.route, c.week_start + 7, jsonb_build_array(
+  jsonb_build_object('date', c.week_start + 7, 'stop_id', c.stop, 'return_slot_id', c.slot))) o;
+create temp table t_xfer as
+select o.* from t_ctx c, public.create_order(c.route, c.week_start + 21, jsonb_build_array(
+  jsonb_build_object('date', c.week_start + 21, 'stop_id', c.stop, 'return_slot_id', c.slot))) o;
+select status from public.submit_payment((select id from t_xfer), 'wallet', 'W-777');
+
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false);
+-- What the app's staffOrdersAwaitingPayment select sees through RLS.
+select o.status, pr.full_name, p.method, p.transaction_ref
+  from public.orders o
+  join public.profiles pr on pr.id = o.student_id
+  left join public.payments p on p.order_id = o.id and p.status = 'submitted'
+ where o.status in ('pending_payment', 'payment_submitted')
+ order by o.created_at;
+
+do $$ begin
+  perform public.record_cash_payment((select id from t_cash), 1);
+  raise exception 'BUG: wrong cash amount accepted';
+exception when others then
+  if sqlerrm like 'BUG%' then raise; end if;
+  raise notice 'ok: wrong amount refused (%)', sqlerrm;
+end $$;
+select status from public.record_cash_payment((select id from t_cash), (select total_amount from t_cash));
+select status, rejection_reason from public.reject_payment(
+  (select id from public.payments where order_id = (select id from t_xfer) and status = 'submitted'),
+  'المبلغ ناقص');
+select (select status from public.orders where id = (select id from t_cash)) as cash_order,
+       (select status from public.orders where id = (select id from t_xfer)) as rejected_order;
+reset role;
