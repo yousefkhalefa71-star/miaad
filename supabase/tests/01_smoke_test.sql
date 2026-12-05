@@ -95,3 +95,16 @@ select status, rejection_reason from public.reject_payment(
 select (select status from public.orders where id = (select id from t_cash)) as cash_order,
        (select status from public.orders where id = (select id from t_xfer)) as rejected_order;
 reset role;
+
+-- ===== exception refunds are capped at what was paid =====
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);  -- owner
+do $$ begin
+  perform public.request_exception_refund((select id from t_cash), null, 100000, 'too much');
+  raise exception 'BUG: refund above paid accepted';
+exception when others then
+  if sqlerrm like 'BUG%' then raise; end if;
+  raise notice 'ok: refund above paid refused (%)', sqlerrm;
+end $$;
+select status, amount from public.request_exception_refund((select id from t_cash), null, 10, 'goodwill');
+reset role;
