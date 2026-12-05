@@ -1,0 +1,27 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'app.dart';
+import 'config.dart';
+import 'data/providers.dart';
+import 'data/repository.dart';
+import 'data/supabase_repository.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  BookingRepository? repository;
+  if (AppConfig.hasSupabase) {
+    await Supabase.initialize(url: AppConfig.supabaseUrl, publishableKey: AppConfig.supabasePublishableKey);
+    repository = SupabaseBookingRepository(Supabase.instance.client);
+    await repository.restore();
+  }
+
+  runApp(
+    ProviderScope(
+      overrides: [if (repository != null) repositoryProvider.overrideWithValue(repository)],
+      child: const MiaadApp(),
+    ),
+  );
+}

@@ -25,10 +25,10 @@
 ## ٤) ربط التطبيق
 1. **Project Settings ← API Keys**: انسخ **Project URL** و**Publishable key** (أو الـ anon key القديم).
    ⛔ **ما تستخدمش أبدًا** الـ secret / service_role key في التطبيق.
-2. في `apps/student` انسخ `supabase.env.example.json` لملف اسمه `supabase.env.json` وحط فيه القيمتين. الملف ده متجاهل في git.
+2. في `apps/miaad` انسخ `supabase.env.example.json` لملف اسمه `supabase.env.json` وحط فيه القيمتين. الملف ده متجاهل في git.
 3. شغّل:
 ```powershell
-cd C:\Users\Youssef.Mohamed\Desktop\startup\apps\student; & "C:\Users\Youssef.Mohamed\dev\flutter\bin\flutter.bat" run -d chrome --dart-define-from-file=supabase.env.json
+cd C:\Users\Youssef.Mohamed\Desktop\startup\apps\miaad; & "C:\Users\Youssef.Mohamed\dev\flutter\bin\flutter.bat" run -d chrome --dart-define-from-file=supabase.env.json
 ```
    من غير الملف، التطبيق بيشتغل على البيانات التجريبية زي الأول.
 

@@ -1,0 +1,248 @@
+import 'dart:math';
+
+import 'package:miaad_core/miaad_core.dart';
+
+import 'models.dart';
+
+/// What the student app needs from the backend. The Supabase implementation
+/// calls the RPCs in supabase/migrations; the demo one keeps everything in memory
+/// so the UI can be built and tested before the backend project exists.
+abstract interface class BookingRepository {
+  /// Restore a saved session at app start (no-op for the demo).
+  Future<void> restore();
+
+  /// Signed-in phone (E.164), or null.
+  String? get currentPhone;
+
+  /// The student's profile, or null if they haven't registered yet.
+  StudentProfile? get currentProfile;
+
+  Future<void> sendCode(String phone);
+  Future<void> verifyCode({required String phone, required String code});
+  Future<StudentProfile> registerProfile({required String fullName, required String university});
+  Future<void> signOut();
+
+  Future<List<Stop>> stops();
+  Future<List<ReturnSlot>> returnSlots();
+  Future<num> pricePerDay();
+  Future<List<WeekOrder>> orders();
+  Future<WeekOrder> createOrder({required DateTime weekStart, required Stop stop, required List<DayChoice> days});
+  Future<WeekOrder> submitPayment({
+    required String orderId,
+    required PaymentMethod method,
+    required String transactionRef,
+  });
+
+  /// Cancel one day before the weekly cutoff. Paid days become a refund due.
+  Future<WeekOrder> cancelDay({required String orderId, required DateTime date});
+}
+
+/// Thrown with the same codes the database raises, so the UI handles both alike.
+class RepositoryException implements Exception {
+  const RepositoryException(this.code);
+  final String code;
+  @override
+  String toString() => code;
+}
+
+class DemoBookingRepository implements BookingRepository {
+  DemoBookingRepository({DateTime Function()? clock, StudentProfile? signedInAs})
+    : _clock = clock ?? DateTime.now,
+      _phone = signedInAs?.phone,
+      _profile = signedInAs;
+
+  final DateTime Function() _clock;
+
+  /// Every student's orders: the demo stands in for one shared database, so
+  /// what a student books is what staff see on the same device.
+  final _orders = <WeekOrder>[];
+  final _orderOwner = <String, String>{};
+  final _accounts = <String, StudentProfile>{};
+  final _transfers = <String, ({PaymentMethod method, String ref})>{};
+  final _random = Random();
+  String? _phone;
+  StudentProfile? _profile;
+
+  static const _stops = [
+    Stop(id: 's1', name: 'الموقف الرئيسي', zoneName: 'منطقة ١', departure: '06:45'),
+    Stop(id: 's2', name: 'المدرسة الثانوية', zoneName: 'منطقة ١', departure: '06:45'),
+    Stop(id: 's3', name: 'المزلقان', zoneName: 'منطقة ٢', departure: '06:50'),
+    Stop(id: 's4', name: 'الكوبري', zoneName: 'منطقة ٣', departure: '07:00'),
+  ];
+
+  static const _slots = [
+    ReturnSlot(id: 'r1600', label: '٤:٠٠', isMain: true, requiresFullVehicle: false),
+    ReturnSlot(id: 'r1430', label: '٢:٣٠', isMain: false, requiresFullVehicle: true),
+  ];
+
+  @override
+  Future<void> restore() async {}
+
+  @override
+  String? get currentPhone => _phone;
+
+  @override
+  StudentProfile? get currentProfile => _profile;
+
+  @override
+  Future<void> sendCode(String phone) async {
+    if (normalizeEgyptianMobile(phone) == null) throw const RepositoryException('invalid_phone');
+  }
+
+  /// Demo: any 6-digit code works.
+  @override
+  Future<void> verifyCode({required String phone, required String code}) async {
+    final normalized = normalizeEgyptianMobile(phone);
+    if (normalized == null) throw const RepositoryException('invalid_phone');
+    if (!RegExp(r'^\d{6}$').hasMatch(code.trim())) throw const RepositoryException('invalid_code');
+    _phone = normalized;
+    _profile = _accounts[normalized];
+  }
+
+  @override
+  Future<StudentProfile> registerProfile({required String fullName, required String university}) async {
+    final phone = _phone;
+    if (phone == null) throw const RepositoryException('not_authenticated');
+    if (fullName.trim().length < 3) throw const RepositoryException('name_required');
+    if (university.trim().length < 2) throw const RepositoryException('university_required');
+    return _profile = _accounts[phone] = StudentProfile(
+      fullName: fullName.trim(),
+      phone: phone,
+      university: university.trim(),
+    );
+  }
+
+  @override
+  Future<void> signOut() async {
+    _phone = null;
+    _profile = null;
+  }
+
+  @override
+  Future<List<Stop>> stops() async => _stops;
+
+  @override
+  Future<List<ReturnSlot>> returnSlots() async => _slots;
+
+  @override
+  Future<num> pricePerDay() async => 120;
+
+  @override
+  Future<List<WeekOrder>> orders() async =>
+      List.unmodifiable(_orders.reversed.where((o) => _orderOwner[o.id] == _phone));
+
+  @override
+  Future<WeekOrder> createOrder({
+    required DateTime weekStart,
+    required Stop stop,
+    required List<DayChoice> days,
+  }) async {
+    if (days.isEmpty) throw const RepositoryException('no_days_selected');
+    final order = WeekOrder(
+      id: 'o${_orders.length + 1}',
+      weekStart: weekStart,
+      referenceCode: 'MI-${_random.nextInt(1000000).toString().padLeft(6, '0')}',
+      days: List.unmodifiable(days),
+      stop: stop,
+      unitPrice: await pricePerDay(),
+      status: OrderStatus.pendingPayment,
+      payBy: weeklyCutoff(weekStart),
+    );
+    _orders.add(order);
+    _orderOwner[order.id] = _phone!;
+    return order;
+  }
+
+  int _indexOf(String orderId) {
+    final i = _orders.indexWhere((o) => o.id == orderId && _orderOwner[o.id] == _phone);
+    if (i < 0) throw const RepositoryException('order_not_found');
+    return i;
+  }
+
+  @override
+  Future<WeekOrder> submitPayment({
+    required String orderId,
+    required PaymentMethod method,
+    required String transactionRef,
+  }) async {
+    if (transactionRef.trim().length < 4) throw const RepositoryException('transaction_ref_required');
+    final i = _indexOf(orderId);
+    if (_orders[i].status != OrderStatus.pendingPayment) throw const RepositoryException('order_not_awaiting_payment');
+    if (!_clock().isBefore(_orders[i].payBy)) throw const RepositoryException('payment_deadline_passed');
+    _transfers[orderId] = (method: method, ref: transactionRef.trim());
+    return _orders[i] = _orders[i].copyWith(status: OrderStatus.paymentSubmitted);
+  }
+
+  @override
+  Future<WeekOrder> cancelDay({required String orderId, required DateTime date}) async {
+    final i = _indexOf(orderId);
+    final order = _orders[i];
+    if (!_clock().isBefore(weeklyCutoff(order.weekStart))) throw const RepositoryException('cancellation_closed');
+    if (order.status == OrderStatus.paymentSubmitted) throw const RepositoryException('payment_under_review');
+    final day = order.days.where((d) => d.date == date).firstOrNull;
+    if (day == null) throw const RepositoryException('booking_not_active');
+
+    final remaining = [...order.days]..remove(day);
+    final cancelled = [...order.cancelledDays, day];
+    final updated = order.status == OrderStatus.paid
+        ? order.copyWith(days: remaining, cancelledDays: cancelled, refundDue: order.refundDue + order.unitPrice)
+        : order.copyWith(
+            days: remaining,
+            cancelledDays: cancelled,
+            status: remaining.isEmpty ? OrderStatus.cancelled : order.status,
+          );
+    return _orders[i] = updated;
+  }
+
+  // -------------------------------------------------------------------------
+  // Staff side of the demo (the database does these with confirm_payment,
+  // reject_payment and record_cash_payment).
+  // -------------------------------------------------------------------------
+
+  /// Orders still waiting for money or for a transfer check, newest first.
+  List<StaffOrder> staffOrdersAwaitingPayment() => [
+    for (final o in _orders.reversed)
+      if (o.status == OrderStatus.pendingPayment || o.status == OrderStatus.paymentSubmitted)
+        StaffOrder(order: o, student: _accounts[_orderOwner[o.id]], transfer: _transfers[o.id]),
+  ];
+
+  int _staffIndex(String orderId) {
+    final i = _orders.indexWhere((o) => o.id == orderId);
+    if (i < 0) throw const RepositoryException('order_not_found');
+    return i;
+  }
+
+  /// Cash handed over in person: the order is paid at once.
+  void staffRecordCash(String orderId) {
+    final i = _staffIndex(orderId);
+    if (_orders[i].status != OrderStatus.pendingPayment) throw const RepositoryException('order_not_awaiting_payment');
+    _orders[i] = _orders[i].copyWith(status: OrderStatus.paid);
+  }
+
+  void staffConfirmTransfer(String orderId) {
+    final i = _staffIndex(orderId);
+    if (_orders[i].status != OrderStatus.paymentSubmitted) throw const RepositoryException('payment_not_submitted');
+    _orders[i] = _orders[i].copyWith(status: OrderStatus.paid);
+  }
+
+  /// The student is asked to pay again (status back to awaiting payment).
+  void staffRejectTransfer(String orderId) {
+    final i = _staffIndex(orderId);
+    if (_orders[i].status != OrderStatus.paymentSubmitted) throw const RepositoryException('payment_not_submitted');
+    _orders[i] = _orders[i].copyWith(status: OrderStatus.pendingPayment);
+  }
+
+  /// Tests only.
+  void debugConfirmPayment(String orderId) =>
+      _orders[_staffIndex(orderId)] = _orders[_staffIndex(orderId)].copyWith(status: OrderStatus.paid);
+}
+
+/// An order as staff see it: with the student who made it.
+class StaffOrder {
+  const StaffOrder({required this.order, required this.student, this.transfer});
+  final WeekOrder order;
+  final StudentProfile? student;
+
+  /// The transfer the student reported, when there is one.
+  final ({PaymentMethod method, String ref})? transfer;
+}

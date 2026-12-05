@@ -8,21 +8,21 @@
 | `docs/` | نموذج العمل، القرارات والمخاطر، القانوني، الخطة، قاعدة البيانات |
 | `supabase/` | هيكل قاعدة البيانات (`migrations/`) وبيانات تجريبية (`seed.sql`) |
 | `packages/miaad_core` | كود مشترك: قواعد الأسبوع والقفل، حساب أرخص عربيات، تنسيق عربي، الثيم |
-| `apps/student` | تطبيق الطالب (Android / iPhone / ويب) |
-| `apps/admin` | لوحة الإدارة (ويب) |
+| `apps/miaad` | **التطبيق الواحد** (Android / iPhone / ويب): الطالب والإدارة. الدخول برقم الموبايل، والرقم المسجّل كموظف بيفتح شاشات الإدارة حسب دوره |
 
 ## التشغيل
 Flutter 3.50.1 مثبّت في `C:\Users\Youssef.Mohamed\dev\flutter` (مش مضاف للـPATH).
 
 ```powershell
 $flutter = "C:\Users\Youssef.Mohamed\dev\flutter\bin\flutter.bat"
-cd apps\student; & $flutter run -d chrome      # تطبيق الطالب
-cd ..\admin;     & $flutter run -d chrome      # لوحة الإدارة
+cd apps\miaad; & $flutter run -d chrome   # الطالب والإدارة في تطبيق واحد
 ```
 
-الاختبارات: `flutter test` داخل `packages/miaad_core` و`apps/student`.
+الاختبارات: `flutter test` داخل `packages/miaad_core` و`apps/miaad`.
+
+في النسخة التجريبية: أي رقم = طالب، وأرقام الموظفين التجريبية ظاهرة في شاشة الدخول (مثلًا `010 0000 0001` مالك، `010 0000 0004` مساعد)، وأي ٦ أرقام كود.
 
 ## الحالة
-- التطبيقين شغالين على **بيانات تجريبية في الذاكرة** — لسه مش متوصلين بـSupabase.
-- ملف قاعدة البيانات **ماتشغّلش على Postgres لسه**.
+- التطبيق شغال على **بيانات تجريبية في الذاكرة** مشتركة بين الطالب والإدارة — لسه مش متوصل بـSupabase.
+- ملف قاعدة البيانات اتجرّب على Postgres 16 ونجح (`supabase/tests/`)، لسه ماتشغّلش على Supabase نفسه.
 - Android على موبايل/محاكي محتاج Android Studio؛ iPhone محتاج بناء على Mac (خدمة سحابية).

@@ -6,5 +6,4 @@ environment:
 
 workspace:
   - packages/miaad_core
-  - apps/student
-  - apps/admin
+  - apps/miaad

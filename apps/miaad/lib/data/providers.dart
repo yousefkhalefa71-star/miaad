@@ -1,0 +1,111 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:miaad_core/miaad_core.dart';
+
+import '../admin/data/staff_session.dart';
+import 'models.dart';
+import 'repository.dart';
+
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+final repositoryProvider = Provider<BookingRepository>((ref) => DemoBookingRepository(clock: ref.watch(clockProvider)));
+
+// ---------------------------------------------------------------------------
+// Sign-in
+// ---------------------------------------------------------------------------
+
+/// [staff]: the number is on the staff list, so the app opens the admin
+/// screens instead of the student ones.
+enum AuthStage { signedOut, staff, needsProfile, ready }
+
+class AuthState {
+  const AuthState(this.stage, {this.profile});
+  final AuthStage stage;
+  final StudentProfile? profile;
+}
+
+class AuthNotifier extends Notifier<AuthState> {
+  BookingRepository get _repo => ref.read(repositoryProvider);
+
+  AuthState _fromRepo() {
+    final repo = ref.read(repositoryProvider);
+    if (repo.currentPhone == null) return const AuthState(AuthStage.signedOut);
+    if (ref.read(currentStaffProvider) != null) return const AuthState(AuthStage.staff);
+    final profile = repo.currentProfile;
+    return profile == null ? const AuthState(AuthStage.needsProfile) : AuthState(AuthStage.ready, profile: profile);
+  }
+
+  @override
+  AuthState build() {
+    ref.watch(repositoryProvider);
+    // A role change or suspension applies at once.
+    ref.watch(currentStaffProvider);
+    return _fromRepo();
+  }
+
+  Future<void> sendCode(String phone) => _repo.sendCode(phone);
+
+  Future<void> verifyCode(String phone, String code) async {
+    await _repo.verifyCode(phone: phone, code: code);
+    ref.read(staffSessionProvider.notifier).signInIfStaff(phone);
+    state = _fromRepo();
+  }
+
+  Future<void> register(String fullName, String university) async {
+    await _repo.registerProfile(fullName: fullName, university: university);
+    state = _fromRepo();
+  }
+
+  Future<void> signOut() async {
+    await _repo.signOut();
+    ref.read(staffSessionProvider.notifier).signOut();
+    ref.invalidate(ordersProvider);
+    state = _fromRepo();
+  }
+}
+
+final authProvider = NotifierProvider<AuthNotifier, AuthState>(AuthNotifier.new);
+
+// ---------------------------------------------------------------------------
+// Network and price
+// ---------------------------------------------------------------------------
+
+final stopsProvider = FutureProvider((ref) => ref.watch(repositoryProvider).stops());
+final returnSlotsProvider = FutureProvider((ref) => ref.watch(repositoryProvider).returnSlots());
+final priceProvider = FutureProvider((ref) => ref.watch(repositoryProvider).pricePerDay());
+
+// ---------------------------------------------------------------------------
+// Orders
+// ---------------------------------------------------------------------------
+
+class OrdersNotifier extends AsyncNotifier<List<WeekOrder>> {
+  BookingRepository get _repo => ref.read(repositoryProvider);
+
+  @override
+  Future<List<WeekOrder>> build() => ref.watch(repositoryProvider).orders();
+
+  Future<T> _mutate<T>(Future<T> Function() action) async {
+    final result = await action();
+    ref.invalidateSelf();
+    return result;
+  }
+
+  Future<WeekOrder> create({required DateTime weekStart, required Stop stop, required List<DayChoice> days}) =>
+      _mutate(() => _repo.createOrder(weekStart: weekStart, stop: stop, days: days));
+
+  Future<WeekOrder> pay({required String orderId, required PaymentMethod method, required String transactionRef}) =>
+      _mutate(() => _repo.submitPayment(orderId: orderId, method: method, transactionRef: transactionRef));
+
+  Future<WeekOrder> cancelDay({required String orderId, required DateTime date}) =>
+      _mutate(() => _repo.cancelDay(orderId: orderId, date: date));
+}
+
+final ordersProvider = AsyncNotifierProvider<OrdersNotifier, List<WeekOrder>>(OrdersNotifier.new);
+
+/// The week the student should book now.
+final bookableWeekProvider = Provider<DateTime>((ref) => bookableWeek(ref.watch(clockProvider)()));
+
+/// Most recent order with at least one active day, for "same days as last week".
+final lastOrderProvider = Provider<WeekOrder?>((ref) {
+  final orders = ref.watch(ordersProvider).value ?? const [];
+  return orders.where((o) => o.status != OrderStatus.cancelled && o.days.isNotEmpty).firstOrNull;
+});

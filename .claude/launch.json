@@ -2,16 +2,13 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "student-web",
+      "name": "miaad-web",
       "runtimeExecutable": "cmd.exe",
-      "runtimeArgs": ["/c", "cd /d apps\\student && C:\\Users\\Youssef.Mohamed\\dev\\flutter\\bin\\flutter.bat run -d web-server --web-port 8081"],
+      "runtimeArgs": [
+        "/c",
+        "cd /d apps\\miaad && C:\\Users\\Youssef.Mohamed\\dev\\flutter\\bin\\flutter.bat run -d web-server --web-port 8081"
+      ],
       "port": 8081
-    },
-    {
-      "name": "admin-web",
-      "runtimeExecutable": "cmd.exe",
-      "runtimeArgs": ["/c", "cd /d apps\\admin && C:\\Users\\Youssef.Mohamed\\dev\\flutter\\bin\\flutter.bat run -d web-server --web-port 8082"],
-      "port": 8082
     }
   ]
 }
