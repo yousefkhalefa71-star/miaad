@@ -361,7 +361,7 @@ WeeklyReport buildWeeklyReport({
   required DateTime weekStart,
   required List<AdminBooking> bookings,
   required List<Refund> refunds,
-  required FleetPlanner planner,
+  required FleetPlanner? planner,
   required List<Zone> zones,
   Map<PaymentMethod, num>? collectedByMethod,
 }) {
@@ -372,7 +372,7 @@ WeeklyReport buildWeeklyReport({
     final plan = <VehicleOption, int>{};
     for (final zone in zones) {
       final n = today.where((b) => b.zone.name == zone.name).length;
-      for (final e in planner.cheapestFor(n).vehicles.entries) {
+      for (final e in planner?.cheapestFor(n).vehicles.entries ?? const <MapEntry<VehicleOption, int>>[]) {
         plan[e.key] = (plan[e.key] ?? 0) + e.value;
       }
     }
@@ -450,9 +450,34 @@ final liveWeekProvider = FutureProvider<LiveWeek>(
   (ref) => _liveRepo(ref)!.staffWeek(bookableWeek(ref.watch(clockProvider)())),
 );
 
+final _liveVehiclesProvider = FutureProvider((ref) => _liveRepo(ref)!.staffVehicleOptions());
+
+/// Vehicle types to plan with: agreed rates from Supabase, or the demo list.
+final vehicleOptionsProvider = Provider<List<VehicleOption>>((ref) {
+  if (!ref.watch(isLiveProvider)) return demoVehicleOptions;
+  return [
+    for (final v in ref.watch(_liveVehiclesProvider).value ?? const [])
+      // shortcut: non-owners don't get the rate, so they plan by seats only (rate 1); fine with one vehicle type.
+      VehicleOption(id: v.kind, name: v.name, seats: v.seats, dailyRate: v.dailyRate ?? 1),
+  ];
+});
+
+/// Null until there is at least one vehicle type with an agreed rate.
+final fleetPlannerProvider = Provider<FleetPlanner?>((ref) {
+  final options = ref.watch(vehicleOptionsProvider);
+  return options.isEmpty ? null : FleetPlanner(options);
+});
+
+/// The route's active zones (pickup points) in boarding order.
+final zonesProvider = Provider<List<Zone>>(
+  (ref) => ref.watch(isLiveProvider) ? ref.watch(liveWeekProvider).value?.zones ?? const [] : demoZones,
+);
+
+final livePriceRulesProvider = FutureProvider<List<PriceRule>>((ref) => _liveRepo(ref)!.staffPriceRules());
+
 final weeklyReportProvider = Provider<WeeklyReport>((ref) {
   final weekStart = bookableWeek(ref.watch(clockProvider)());
-  final planner = FleetPlanner(vehicleOptions);
+  final planner = ref.watch(fleetPlannerProvider);
   if (ref.watch(isLiveProvider)) {
     final week = ref.watch(liveWeekProvider).value;
     return buildWeeklyReport(

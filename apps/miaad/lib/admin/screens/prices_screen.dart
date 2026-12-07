@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:miaad_core/miaad_core.dart';
 
+import '../../data/repository.dart' show RepositoryException;
 import '../data/admin_data.dart';
 import '../widgets/table_card.dart';
 
@@ -105,7 +106,7 @@ class _NewPriceDialogState extends ConsumerState<_NewPriceDialog> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
     final price = num.tryParse(_price.text);
     final surcharge = num.tryParse(_surcharge.text);
     if (price == null || surcharge == null || _from == null) {
@@ -113,10 +114,12 @@ class _NewPriceDialogState extends ConsumerState<_NewPriceDialog> {
       return;
     }
     try {
-      ref
+      await ref
           .read(pricesProvider.notifier)
           .add(pricePerDay: price, lateSurcharge: surcharge, effectiveFrom: _from!, note: _note.text.trim());
-      Navigator.pop(context);
+      if (mounted) Navigator.pop(context);
+    } on RepositoryException catch (e) {
+      setState(() => _error = messageForRpcError(e.code));
     } on ArgumentError catch (e) {
       setState(
         () => _error = switch ('${e.message}') {

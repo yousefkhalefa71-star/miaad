@@ -3,9 +3,11 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:miaad_core/miaad_core.dart';
 
-import '../../data/providers.dart' show clockProvider;
+import '../../data/providers.dart' show clockProvider, repositoryProvider;
+import '../../data/supabase_repository.dart';
+import 'money.dart' show isLiveProvider, liveWeekProvider, livePriceRulesProvider;
 
-/// Demo data for the admin panel until Supabase is connected.
+/// Admin data: read from Supabase when it is connected, generated demo data otherwise.
 
 // One clock for the whole app (students and staff), overridable in tests.
 export '../../data/providers.dart' show clockProvider;
@@ -35,27 +37,35 @@ class PriceRule {
 class PricesNotifier extends Notifier<List<PriceRule>> {
   @override
   List<PriceRule> build() {
+    if (ref.watch(isLiveProvider)) return ref.watch(livePriceRulesProvider).value ?? const [];
     final now = ref.read(clockProvider)();
     return [
       PriceRule(
-        pricePerDay: 120,
+        pricePerDay: 110,
         lateSurcharge: 10,
         effectiveFrom: DateTime(now.year, now.month, now.day).subtract(const Duration(days: 30)),
         createdAt: now.subtract(const Duration(days: 31)),
         createdBy: 'المالك',
-        note: 'رقم عمل مبدئي',
+        note: 'السعر الحالي',
       ),
     ];
   }
 
   /// Adds a rule. Effective date can't be in the past: changing the past would
   /// rewrite prices students already agreed to.
-  void add({required num pricePerDay, required num lateSurcharge, required DateTime effectiveFrom, String note = ''}) {
+  /// Checks run before anything is saved, so they throw right away; the Supabase save is awaited.
+  Future<void> add({required num pricePerDay, required num lateSurcharge, required DateTime effectiveFrom, String note = ''}) {
     final now = ref.read(clockProvider)();
     final today = DateTime(now.year, now.month, now.day);
     if (pricePerDay <= 0) throw ArgumentError('price_must_be_positive');
     if (lateSurcharge < 0) throw ArgumentError('surcharge_must_not_be_negative');
     if (effectiveFrom.isBefore(today)) throw ArgumentError('effective_date_in_past');
+    if (ref.read(isLiveProvider)) {
+      final repo = ref.read(repositoryProvider) as SupabaseBookingRepository;
+      return repo
+          .staffAddPriceRule(pricePerDay: pricePerDay, lateSurcharge: lateSurcharge, effectiveFrom: effectiveFrom, note: note)
+          .then((_) => ref.invalidate(livePriceRulesProvider));
+    }
     state = [
       ...state,
       PriceRule(
@@ -67,6 +77,7 @@ class PricesNotifier extends Notifier<List<PriceRule>> {
         note: note,
       ),
     ];
+    return Future.value();
   }
 }
 
@@ -117,7 +128,7 @@ class AdminBooking {
     required this.stop,
     required this.returnTime,
     this.method = PaymentMethod.instapay,
-    this.price = 120,
+    this.price = 110,
   });
 
   final String studentName;
@@ -135,8 +146,9 @@ class AdminBooking {
 const _firstNames = ['أحمد', 'محمد', 'مريم', 'يوسف', 'سارة', 'عمر', 'نور', 'خالد', 'هبة', 'مصطفى', 'آية', 'كريم'];
 const _lastNames = ['علي', 'حسن', 'محمود', 'إبراهيم', 'السيد', 'عبد الله', 'منصور', 'فؤاد'];
 
-/// Paid bookings for the week, generated deterministically.
+/// Paid bookings for the week: from Supabase, or generated deterministically for the demo.
 final weekBookingsProvider = Provider<List<AdminBooking>>((ref) {
+  if (ref.watch(isLiveProvider)) return ref.watch(liveWeekProvider).value?.bookings ?? const [];
   final week = bookableWeek(ref.watch(clockProvider)());
   final random = Random(42);
   const baseByZone = [44, 29, 8, 61];
@@ -182,11 +194,9 @@ final dayBookingsProvider = Provider<List<AdminBooking>>((ref) {
   return ref.watch(weekBookingsProvider).where((b) => b.date == day).toList();
 });
 
-/// Working vehicle rates (owner-only in the real app).
-const vehicleOptions = [
-  VehicleOption(id: 'microbus', name: 'ميكروباص', seats: 14, dailyRate: 1000),
-  VehicleOption(id: 'high_roof', name: 'سقف عالي', seats: 15, dailyRate: 1100),
-  VehicleOption(id: 'bus', name: 'أتوبيس', seats: 28, dailyRate: 1800),
+/// The agreed vehicle (demo; the live list comes from Supabase).
+const demoVehicleOptions = [
+  VehicleOption(id: 'microbus', name: 'ميكروباص', seats: 14, dailyRate: 1300),
 ];
 
 /// The 2:30 return runs only with full vehicles: whole microbuses leave,

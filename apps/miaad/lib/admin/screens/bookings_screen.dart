@@ -78,9 +78,9 @@ class BookingsScreen extends ConsumerWidget {
             columns: const ['المنطقة', 'التحرك', 'الطلاب', 'رجوع ٢:٣٠', 'رجوع ٤:٠٠', 'الكشف'],
             flex: const [1.4, 1, 1, 1, 1, 1.2],
             rows: [
-              for (final zone in demoZones)
+              for (final zone in ref.watch(zonesProvider))
                 () {
-                  final riders = bookings.where((b) => b.zone == zone).toList();
+                  final riders = bookings.where((b) => b.zone.name == zone.name).toList();
                   final e = riders.where((b) => b.returnTime == ReturnTime.early).length;
                   return <Widget>[
                     Text(zone.name),

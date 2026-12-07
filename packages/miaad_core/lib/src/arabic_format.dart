@@ -59,7 +59,7 @@ String egp(num amount) {
   return '${arabicDigits(s)} ج';
 }
 
-/// "الخميس ١٠ م"
+/// "الخميس ١١:٣٠ م"
 String arabicCutoff(DateTime d) {
   final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
   final period = d.hour < 12 ? 'ص' : 'م';

@@ -51,7 +51,17 @@ class _AdminShellState extends ConsumerState<AdminShell> {
     // Payments, refunds, the weekly report, student messages and pickup points read the database; the rest show demo data.
     // shortcut: staff are added with SQL (docs/supabase-setup.md step 6) until the staff page uses the staff RPCs.
     final live = ref.watch(repositoryProvider) is SupabaseBookingRepository;
-    const livePages = {PaymentsReviewScreen, RefundsScreen, WeeklyReportScreen, MessagesScreen, PickupPointsScreen};
+    const livePages = {
+      DashboardScreen,
+      PaymentsReviewScreen,
+      BookingsScreen,
+      MessagesScreen,
+      RefundsScreen,
+      FleetPlanScreen,
+      WeeklyReportScreen,
+      PickupPointsScreen,
+      PricesScreen,
+    };
     final pages = [
       for (final p in _pages)
         if (can(me.role, p.$4) && !(live && p.$4 == Permission.manageStaff)) p,

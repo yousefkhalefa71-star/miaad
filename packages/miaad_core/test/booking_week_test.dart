@@ -18,8 +18,8 @@ void main() {
     expect(days.any((d) => d.weekday == DateTime.friday), isFalse);
   });
 
-  test('weekly cutoff is Thursday 22:00 before the week', () {
-    expect(weeklyCutoff(saturday), DateTime(2027, 2, 4, 22));
+  test('weekly cutoff is Thursday 23:30 before the week', () {
+    expect(weeklyCutoff(saturday), DateTime(2027, 2, 4, 23, 30));
   });
 
   test('late booking closes at 20:00 the evening before', () {
@@ -27,7 +27,7 @@ void main() {
   });
 
   test('bookable week flips after the Thursday cutoff', () {
-    expect(bookableWeek(DateTime(2027, 2, 4, 21, 59)), saturday);
-    expect(bookableWeek(DateTime(2027, 2, 4, 22, 0)), DateTime(2027, 2, 13));
+    expect(bookableWeek(DateTime(2027, 2, 4, 23, 29)), saturday);
+    expect(bookableWeek(DateTime(2027, 2, 4, 23, 30)), DateTime(2027, 2, 13));
   });
 }

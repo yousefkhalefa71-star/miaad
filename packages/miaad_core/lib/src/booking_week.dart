@@ -31,8 +31,8 @@ List<DateTime> operatingDays(DateTime weekStart, {Set<int> weekdays = defaultOpe
 }
 
 /// Local wall-clock cutoff for a week: [daysBefore] days before the Saturday
-/// at [hour]:[minute] (default Thursday 22:00).
-DateTime weeklyCutoff(DateTime weekStart, {int daysBefore = 2, int hour = 22, int minute = 0}) {
+/// at [hour]:[minute] (default Thursday 23:30; same as routes.cutoff_time).
+DateTime weeklyCutoff(DateTime weekStart, {int daysBefore = 2, int hour = 23, int minute = 30}) {
   final start = _dateOnly(weekStart);
   return DateTime(start.year, start.month, start.day - daysBefore, hour, minute);
 }

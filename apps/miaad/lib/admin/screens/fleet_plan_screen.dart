@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:miaad_core/miaad_core.dart';
 
 import '../data/admin_data.dart';
+import '../data/money.dart';
 import '../data/staff_session.dart';
 import '../widgets/table_card.dart';
 import '../widgets/day_picker.dart';
@@ -11,18 +12,23 @@ import '../widgets/day_picker.dart';
 class FleetPlanScreen extends ConsumerWidget {
   const FleetPlanScreen({super.key});
 
-  static final _planner = FleetPlanner(vehicleOptions);
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bookings = ref.watch(dayBookingsProvider);
     final day = ref.watch(selectedDayProvider);
     final price = priceAt(ref.watch(pricesProvider), day)?.pricePerDay ?? 0;
+    final planner = ref.watch(fleetPlannerProvider);
+    if (planner == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('خطة العربيات')),
+        body: const Center(child: Text('مفيش أجرة عربيات متسجلة لسه — المالك يضيفها الأول.')),
+      );
+    }
     final rows = [
-      for (final zone in demoZones)
+      for (final zone in ref.watch(zonesProvider))
         () {
-          final n = bookings.where((b) => b.zone == zone).length;
-          return (zone, n, _planner.cheapestFor(n));
+          final n = bookings.where((b) => b.zone.name == zone.name).length;
+          return (zone, n, planner.cheapestFor(n));
         }(),
     ];
     final students = rows.fold(0, (s, r) => s + r.$2);

@@ -212,3 +212,32 @@ do $$ begin
   if not exists (select 1 from public.audit_log where table_name = 'zones') then raise exception 'BUG: no audit'; end if;
   raise notice 'ok: pickup points saved';
 end $$;
+
+-- ===== real values, no placeholders =====
+do $$ begin
+  if (select price_per_day from public.price_rules order by effective_from desc limit 1) <> 110 then raise exception 'BUG: price'; end if;
+  if exists (select 1 from public.operators where name like '%تجريبي%' or notes like '%تجريبي%') then raise exception 'BUG: demo operator'; end if;
+  if exists (select 1 from public.price_rules where note like '%مبدئي%') then raise exception 'BUG: placeholder price note'; end if;
+  if (select cutoff_time from public.routes limit 1) <> '23:30' then raise exception 'BUG: cutoff'; end if;
+  if (select string_agg(vt.kind || ' ' || r.daily_rate, ',') from public.vehicle_type_rates r join public.vehicle_types vt on vt.id = r.vehicle_type_id) <> 'microbus 1300.00'
+    then raise exception 'BUG: rates'; end if;
+  raise notice 'ok: real values';
+end $$;
+
+-- ===== fleet options: owner sees the rate, assistant only the seats, students nothing =====
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$ begin
+  if (select string_agg(kind || ' ' || seats || ' ' || daily_rate, ',') from public.fleet_vehicle_options()) <> 'microbus 14 1300.00'
+    then raise exception 'BUG: owner fleet options'; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '99999999-9999-9999-9999-999999999999', false);
+do $$ begin
+  if (select count(*) from public.fleet_vehicle_options() where daily_rate is null) <> 1 then raise exception 'BUG: assistant saw a rate'; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$ begin
+  if exists (select 1 from public.fleet_vehicle_options()) then raise exception 'BUG: student saw fleet options'; end if;
+  raise notice 'ok: fleet options';
+end $$;
+reset role;

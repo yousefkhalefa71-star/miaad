@@ -160,7 +160,7 @@ void main() {
   });
 
   test('cancelling after the Thursday cutoff is refused', () async {
-    final late = DateTime(2027, 2, 4, 22, 30);
+    final late = DateTime(2027, 2, 4, 23, 45);
     final repo = DemoBookingRepository(clock: () => late, signedInAs: student);
     const stop = Stop(id: 's1', name: 'x', zoneName: 'y', departure: '06:45');
     final order = await repo.createOrder(

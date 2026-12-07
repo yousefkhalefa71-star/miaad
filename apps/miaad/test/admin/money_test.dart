@@ -98,6 +98,7 @@ void main() {
       stop: 'نقطة',
       returnTime: ReturnTime.main,
       method: method,
+      price: 120,
     );
 
     test('adds up collections, operator cost, refunds and margin', () {
@@ -147,6 +148,19 @@ void main() {
       expect(report.refundsOutstanding, 0, reason: 'rejected refunds are not owed');
       expect(report.margin, 3000 - 120 - 3000);
       expect(report.toCsv(), contains('total,25,3000,3,3000'));
+    });
+
+    test('with no agreed vehicle rate yet, the report still works and plans no vehicles', () {
+      final report = buildWeeklyReport(
+        weekStart: saturday,
+        bookings: [booking(saturday, PaymentMethod.cash)],
+        refunds: const [],
+        planner: null,
+        zones: [zone],
+      );
+      expect(report.studentDays, 1);
+      expect(report.vehicleDays, 0);
+      expect(report.operatorCost, 0);
     });
 
     test('with Supabase, collected is the confirmed payments, not the active days', () {

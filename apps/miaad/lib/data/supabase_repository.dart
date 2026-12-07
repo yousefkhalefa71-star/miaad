@@ -1,6 +1,7 @@
 import 'package:miaad_core/miaad_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../admin/data/admin_data.dart' show PriceRule;
 import '../admin/data/money.dart';
 import '../admin/data/staff_session.dart' show StaffMember;
 
@@ -339,6 +340,52 @@ class SupabaseBookingRepository implements BookingRepository {
       'request_exception_refund',
       params: {'p_order': order['id'], 'p_booking': null, 'p_amount': amount, 'p_reason': reason},
     );
+  });
+
+  /// Price history for the route, oldest first. Owners see who added each price.
+  Future<List<PriceRule>> staffPriceRules() => _guard(() async {
+    final rows = await _db
+        .from('price_rules')
+        .select('price_per_day, late_surcharge, effective_from, note, created_at, created_by')
+        .eq('route_id', await _route())
+        .order('effective_from');
+    final names = {for (final s in await _db.from('staff').select('user_id, display_name')) s['user_id']: s['display_name']};
+    return [
+      for (final r in rows)
+        PriceRule(
+          pricePerDay: r['price_per_day'] as num,
+          lateSurcharge: r['late_surcharge'] as num,
+          effectiveFrom: DateTime.parse(r['effective_from'] as String).toLocal(),
+          createdAt: DateTime.parse(r['created_at'] as String).toLocal(),
+          createdBy: (names[r['created_by']] as String?) ?? 'النظام',
+          note: (r['note'] as String?) ?? '',
+        ),
+    ];
+  });
+
+  /// Owners only (the database refuses anyone else).
+  Future<void> staffAddPriceRule({
+    required num pricePerDay,
+    required num lateSurcharge,
+    required DateTime effectiveFrom,
+    required String note,
+  }) => _guard(() async {
+    await _db.from('price_rules').insert({
+      'route_id': await _route(),
+      'price_per_day': pricePerDay,
+      'late_surcharge': lateSurcharge,
+      'effective_from': effectiveFrom.toUtc().toIso8601String(),
+      'note': note.isEmpty ? null : note,
+    });
+  });
+
+  /// Vehicle types with an agreed rate today. The rate is null for non-owners.
+  Future<List<({String kind, String name, int seats, num? dailyRate})>> staffVehicleOptions() => _guard(() async {
+    final rows = await _db.rpc<List<dynamic>>('fleet_vehicle_options');
+    return [
+      for (final r in rows.cast<Map<String, dynamic>>())
+        (kind: r['kind'] as String, name: r['name'] as String, seats: r['seats'] as int, dailyRate: r['daily_rate'] as num?),
+    ];
   });
 
   /// Zones, paid bookings, confirmed payments and refunds for the week of [weekStart].

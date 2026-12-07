@@ -1,4 +1,4 @@
--- Development seed only. Numbers are the working figures from docs/business-model.md;
+-- Development seed. Price, rates and stops are the real agreed values (Dec 2026);
 -- Pickup points and times are the real ones (same as migration 20261209000000_pickup_stops.sql).
 
 insert into public.vehicle_types (kind, name, default_seats) values
@@ -32,18 +32,16 @@ rs as (
   returning id
 )
 insert into public.price_rules (route_id, price_per_day, late_surcharge, effective_from, note)
-select r.id, 120, 10, now() - interval '1 day', 'رقم عمل مبدئي'
+select r.id, 110, 10, now() - interval '1 day', 'السعر الحالي'
   from r;
 
 with o as (
-  insert into public.operators (name, notes) values ('مكتب السياحة (تجريبي)', 'بيانات تجريبية')
+  insert into public.operators (name) values ('مكتب السياحة')
   returning id
 )
 insert into public.vehicle_type_rates (operator_id, vehicle_type_id, daily_rate, effective_from)
-select o.id, vt.id,
-       case vt.kind when 'microbus' then 1000 when 'high_roof' then 1100 else 1800 end,
-       current_date - 1
-  from o, public.vehicle_types vt;
+select o.id, vt.id, 1300, date '2026-01-01'
+  from o, public.vehicle_types vt where vt.kind = 'microbus';
 
 -- First owner: after signing in once, run with the real user id:
 -- insert into public.staff (user_id, role, display_name) values ('<auth user uuid>', 'owner', 'الاسم');

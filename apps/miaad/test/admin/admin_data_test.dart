@@ -16,7 +16,7 @@ void main() {
       final c = container();
       c.read(pricesProvider.notifier).add(pricePerDay: 135, lateSurcharge: 10, effectiveFrom: DateTime(2027, 2, 13));
       final rules = c.read(pricesProvider);
-      expect(priceAt(rules, now)!.pricePerDay, 120);
+      expect(priceAt(rules, now)!.pricePerDay, 110);
       expect(priceAt(rules, DateTime(2027, 2, 13))!.pricePerDay, 135);
       expect(rules.length, 2, reason: 'history keeps every rule');
     });
