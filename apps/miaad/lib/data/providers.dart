@@ -42,16 +42,25 @@ class AuthNotifier extends Notifier<AuthState> {
     return _fromRepo();
   }
 
-  Future<void> sendCode(String login) => _repo.sendCode(login);
-
-  Future<void> verifyCode(String login, String code) async {
-    await _repo.verifyCode(login: login, code: code);
-    ref.read(staffSessionProvider.notifier).signInIfStaff(login);
+  Future<void> signIn(String phone, String password) async {
+    await _repo.signIn(phone: phone, password: password);
+    ref.read(staffSessionProvider.notifier).signInIfStaff(phone);
     state = _fromRepo();
   }
 
-  Future<void> register(String fullName, String university, {String? phone}) async {
-    await _repo.registerProfile(fullName: fullName, university: university, phone: phone);
+  Future<void> signUp({
+    required String fullName,
+    required String phone,
+    required String password,
+    required String university,
+  }) async {
+    await _repo.signUp(fullName: fullName, phone: phone, password: password, university: university);
+    ref.read(staffSessionProvider.notifier).signInIfStaff(phone);
+    state = _fromRepo();
+  }
+
+  Future<void> register(String fullName, String university) async {
+    await _repo.registerProfile(fullName: fullName, university: university);
     state = _fromRepo();
   }
 

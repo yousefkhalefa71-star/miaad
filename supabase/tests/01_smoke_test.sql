@@ -109,30 +109,28 @@ end $$;
 select status, amount from public.request_exception_refund((select id from t_cash), null, 10, 'goodwill');
 reset role;
 
--- ===== student signed in by email: gives a phone at registration =====
-insert into auth.users (id, email) values ('55555555-5555-5555-5555-555555555555', 'student@example.com');
+-- ===== student signed up with mobile + password (internal email, no phone on the account) =====
+insert into auth.users (id, email) values
+  ('55555555-5555-5555-5555-555555555555', '201155550000@phone.miaad.app'),
+  ('66666666-6666-6666-6666-666666666666', 'someone@gmail.com'),
+  ('77777777-7777-7777-7777-777777777777', '201000000001@phone.miaad.app');  -- number already used
 set role authenticated;
 select set_config('request.jwt.claim.sub', '55555555-5555-5555-5555-555555555555', false);
+select full_name, phone from public.register_profile('طالب بالباسورد', 'الشروق');
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
 do $$ begin
-  perform public.register_profile('طالب بالإيميل', 'الشروق');
-  raise exception 'BUG: email student registered without a phone';
+  perform public.register_profile('حد تاني', 'الشروق');
+  raise exception 'BUG: profile without a phone';
 exception when others then
   if sqlerrm like 'BUG%' then raise; end if;
   raise notice 'ok: phone required (%)', sqlerrm;
 end $$;
+select set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false);
 do $$ begin
-  perform public.register_profile('طالب بالإيميل', 'الشروق', '12345');
-  raise exception 'BUG: bad phone accepted';
-exception when others then
-  if sqlerrm like 'BUG%' then raise; end if;
-  raise notice 'ok: bad phone refused (%)', sqlerrm;
-end $$;
-do $$ begin
-  perform public.register_profile('طالب بالإيميل', 'الشروق', '201000000001');  -- another student's number
-  raise exception 'BUG: someone else''s phone accepted';
+  perform public.register_profile('حد تاني', 'الشروق');
+  raise exception 'BUG: same phone twice';
 exception when others then
   if sqlerrm like 'BUG%' then raise; end if;
   raise notice 'ok: taken phone refused (%)', sqlerrm;
 end $$;
-select full_name, phone from public.register_profile('طالب بالإيميل', 'الشروق', '201155550000');
 reset role;

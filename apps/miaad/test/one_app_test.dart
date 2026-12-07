@@ -26,18 +26,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    Future<void> signIn(String phone) async {
+    Future<void> signIn(String phone, {String password = 'any-password'}) async {
       await tester.enterText(find.byKey(const Key('phone')), phone);
-      await tester.tap(find.byKey(const Key('send-code')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('code')), '123456');
-      await tester.tap(find.byKey(const Key('verify')));
+      await tester.enterText(find.byKey(const Key('password')), password);
+      await tester.tap(find.byKey(const Key('sign-in')));
       await tester.pumpAndSettle();
     }
 
     // 1. A student books two days (cash, the default).
-    await repo.verifyCode(login: '+201012345678', code: '123456');
-    await repo.registerProfile(fullName: 'سارة السيد', university: 'أكاديمية الشروق');
+    await repo.signUp(fullName: 'سارة السيد', phone: '01012345678', password: 'sara-2027', university: 'أكاديمية الشروق');
     final stop = (await repo.stops()).first;
     final week = bookableWeek(now);
     final order = await repo.createOrder(
@@ -66,7 +63,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 3. The student signs back in: the week is paid.
-    await signIn('01012345678');
+    await signIn('01012345678', password: 'sara-2027');
     expect(find.byKey(const Key('full-name')), findsNothing, reason: 'the profile is kept');
     expect((await repo.orders()).single.status, OrderStatus.paid);
   });

@@ -16,7 +16,7 @@ import 'screens/sign_in_screens.dart';
 
 Page<void> _page(GoRouterState state, Widget child) => MaterialPage<void>(key: state.pageKey, child: child);
 
-const _signInPaths = {'/welcome', '/code'};
+const _signInPaths = {'/welcome', '/signup'};
 
 final routerProvider = Provider<GoRouter>((ref) {
   // Re-run redirects whenever the sign-in stage changes.
@@ -37,11 +37,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       };
     },
     routes: [
-      GoRoute(path: '/welcome', pageBuilder: (context, state) => _page(state, const PhoneScreen())),
-      GoRoute(
-        path: '/code',
-        pageBuilder: (context, state) => _page(state, CodeScreen(login: state.uri.queryParameters['login'] ?? '')),
-      ),
+      GoRoute(path: '/welcome', pageBuilder: (context, state) => _page(state, const SignInScreen())),
+      GoRoute(path: '/signup', pageBuilder: (context, state) => _page(state, const SignUpScreen())),
       GoRoute(path: '/register', pageBuilder: (context, state) => _page(state, const RegisterScreen())),
       GoRoute(path: '/admin', pageBuilder: (context, state) => _page(state, const AdminShell())),
       GoRoute(

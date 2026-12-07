@@ -23,59 +23,54 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  testWidgets('new student signs in with phone and code, then registers', (tester) async {
-    await phoneSize(tester);
-    await tester.pumpWidget(app(DemoBookingRepository(clock: () => now)));
-    await tester.pumpAndSettle();
-
-    expect(find.text('أهلًا بيك في ميعاد'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('phone')), '0101234567'); // one digit short
-    await tester.tap(find.byKey(const Key('send-code')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('إيميل صحيح أو رقم موبايل'), findsOneWidget);
-
-    await tester.enterText(find.byKey(const Key('phone')), '010 1234 5678');
-    await tester.tap(find.byKey(const Key('send-code')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('010 1234 5678'), findsOneWidget);
-
-    await tester.enterText(find.byKey(const Key('code')), '482913'); // auto-submits at 6 digits
-    await tester.pumpAndSettle();
-    expect(find.text('عرّفنا بيك'), findsOneWidget);
-
-    await tester.enterText(find.byKey(const Key('full-name')), 'مريم أحمد علي');
-    await tester.tap(find.byKey(const Key('consent')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('register')));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('آخر موعد لحجز'), findsOneWidget);
-  });
-
-  testWidgets('signing in by email asks for a mobile at registration', (tester) async {
+  testWidgets('new student makes an account on one page, then signs back in with the password', (tester) async {
     await phoneSize(tester);
     final repo = DemoBookingRepository(clock: () => now);
     await tester.pumpWidget(app(repo));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byKey(const Key('phone')), ' Mariam@Gmail.com ');
-    await tester.tap(find.byKey(const Key('send-code')));
+    await tester.tap(find.byKey(const Key('go-signup')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('mariam@gmail.com'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('code')), '482913');
-    await tester.pumpAndSettle();
-
     await tester.enterText(find.byKey(const Key('full-name')), 'مريم أحمد علي');
+    await tester.enterText(find.byKey(const Key('phone')), '0101234567'); // one digit short
+    await tester.enterText(find.byKey(const Key('password')), '1234'); // too short
+    await tester.ensureVisible(find.byKey(const Key('consent')));
     await tester.tap(find.byKey(const Key('consent')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('register')));
+    await tester.ensureVisible(find.byKey(const Key('sign-up')));
+    await tester.tap(find.byKey(const Key('sign-up')));
     await tester.pumpAndSettle();
     expect(find.textContaining('رقم موبايل مصري صحيح'), findsOneWidget);
+    expect(find.textContaining('٨ حروف أو أرقام على الأقل.'), findsOneWidget);
 
-    await tester.enterText(find.byKey(const Key('register-phone')), '011 5555 0000');
-    await tester.tap(find.byKey(const Key('register')));
+    await tester.enterText(find.byKey(const Key('phone')), '010 1234 5678');
+    await tester.enterText(find.byKey(const Key('password')), 'mariam-2027');
+    await tester.ensureVisible(find.byKey(const Key('sign-up')));
+    await tester.tap(find.byKey(const Key('sign-up')));
     await tester.pumpAndSettle();
-    expect(repo.currentProfile?.phone, '+201155550000');
+    expect(repo.currentProfile?.phone, '+201012345678');
+    expect(find.textContaining('آخر موعد لحجز'), findsOneWidget);
+  });
+
+  testWidgets('a wrong password is refused', (tester) async {
+    await phoneSize(tester);
+    final repo = DemoBookingRepository(clock: () => now);
+    await repo.signUp(fullName: 'مريم أحمد', phone: '01012345678', password: 'mariam-2027', university: 'الشروق');
+    await repo.signOut();
+    await tester.pumpWidget(app(repo));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('phone')), '01012345678');
+    await tester.enterText(find.byKey(const Key('password')), 'wrong-pass');
+    await tester.tap(find.byKey(const Key('sign-in')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('الرقم أو الباسورد غلط'), findsOneWidget);
+    expect(repo.isSignedIn, isFalse);
+
+    await tester.enterText(find.byKey(const Key('password')), 'mariam-2027');
+    await tester.tap(find.byKey(const Key('sign-in')));
+    await tester.pumpAndSettle();
+    expect(repo.currentProfile?.fullName, 'مريم أحمد');
   });
 
   testWidgets('student books two days, then reports a transfer', (tester) async {

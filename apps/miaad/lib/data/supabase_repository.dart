@@ -45,7 +45,7 @@ class SupabaseBookingRepository implements BookingRepository {
         : StaffMember(
             id: uid,
             name: staff['display_name'] as String,
-            phone: currentPhone ?? _auth.currentUser?.email ?? '',
+            phone: currentPhone ?? '',
             role: StaffRole.values.byName(staff['role'] as String),
           );
   }
@@ -65,7 +65,9 @@ class SupabaseBookingRepository implements BookingRepository {
       throw RepositoryException(e.message);
     } on AuthException catch (e) {
       throw RepositoryException(switch (e.code) {
-        'otp_expired' || 'invalid_credentials' => 'invalid_code',
+        'invalid_credentials' => 'invalid_credentials',
+        'user_already_exists' || 'email_exists' => 'user_already_exists',
+        'weak_password' => 'weak_password',
         _ => e.message,
       });
     }
@@ -76,44 +78,46 @@ class SupabaseBookingRepository implements BookingRepository {
 
   @override
   String? get currentPhone {
-    final phone = _auth.currentUser?.phone;
-    return phone == null || phone.isEmpty ? null : e164(phone);
+    final user = _auth.currentUser;
+    final phone = user?.phone;
+    return phone == null || phone.isEmpty ? phoneFromEmail(user?.email) : e164(phone);
   }
 
   @override
   StudentProfile? get currentProfile => _profile;
 
   @override
-  Future<void> sendCode(String login) => _guard(() async {
-    final normalized = normalizeLogin(login);
-    if (normalized == null) throw const RepositoryException('invalid_login');
-    normalized.contains('@')
-        ? await _auth.signInWithOtp(email: normalized)
-        : await _auth.signInWithOtp(phone: normalized);
-  });
-
-  @override
-  Future<void> verifyCode({required String login, required String code}) => _guard(() async {
-    login.contains('@')
-        ? await _auth.verifyOTP(email: login, token: code.trim(), type: OtpType.email)
-        : await _auth.verifyOTP(phone: login, token: code.trim(), type: OtpType.sms);
+  Future<void> signIn({required String phone, required String password}) => _guard(() async {
+    final normalized = normalizeEgyptianMobile(phone);
+    if (normalized == null) throw const RepositoryException('invalid_phone');
+    await _auth.signInWithPassword(email: phoneEmail(normalized), password: password);
     await _loadProfile();
   });
 
   @override
-  Future<StudentProfile> registerProfile({required String fullName, required String university, String? phone}) =>
-      _guard(() async {
-        final row = await _db.rpc<Map<String, dynamic>>(
-          'register_profile',
-          params: {
-            'p_full_name': fullName,
-            'p_university': university,
-            // The database ignores this when the account already has a verified phone.
-            'p_phone': ?(phone == null ? null : normalizeEgyptianMobile(phone)?.substring(1)),
-          },
-        );
-        return _profile = profileFromRow(row);
-      });
+  Future<StudentProfile> signUp({
+    required String fullName,
+    required String phone,
+    required String password,
+    required String university,
+  }) => _guard(() async {
+    final normalized = normalizeEgyptianMobile(phone);
+    if (normalized == null) throw const RepositoryException('invalid_phone');
+    final res = await _auth.signUp(email: phoneEmail(normalized), password: password);
+    // No session means Supabase still wants the (internal, unreachable) email confirmed.
+    if (res.session == null) throw const RepositoryException('email_confirm_on');
+    return registerProfile(fullName: fullName, university: university);
+  });
+
+  /// The database takes the phone from the account itself, never from the app.
+  @override
+  Future<StudentProfile> registerProfile({required String fullName, required String university}) => _guard(() async {
+    final row = await _db.rpc<Map<String, dynamic>>(
+      'register_profile',
+      params: {'p_full_name': fullName, 'p_university': university},
+    );
+    return _profile = profileFromRow(row);
+  });
 
   @override
   Future<void> signOut() async {

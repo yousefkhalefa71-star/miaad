@@ -80,10 +80,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('phone')), phone);
-      await tester.tap(find.byKey(const Key('send-code')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('code')), '123456');
-      await tester.tap(find.byKey(const Key('verify')));
+      await tester.enterText(find.byKey(const Key('password')), 'any-password');
+      await tester.tap(find.byKey(const Key('sign-in')));
       await tester.pumpAndSettle();
     }
 
