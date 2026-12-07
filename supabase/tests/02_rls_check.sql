@@ -30,6 +30,10 @@ begin
   if n > 0 then raise exception 'ثغرة: الطالب شايف بيانات % طالب تاني', n; end if;
   select count(*) into n from public.staff;
   if n > 0 then raise exception 'ثغرة: الطالب شايف جدول الموظفين'; end if;
+  select count(*) into n from public.complaints where student_id <> v_me;
+  if n > 0 then raise exception 'ثغرة: الطالب شايف % شكوى لطلاب تانيين', n; end if;
+  select count(*) into n from public.route_requests where student_id <> v_me;
+  if n > 0 then raise exception 'ثغرة: الطالب شايف طلبات خطوط لطلاب تانيين'; end if;
   select count(*) into n from public.audit_log;
   if n > 0 then raise exception 'ثغرة: الطالب شايف سجل العمليات'; end if;
 

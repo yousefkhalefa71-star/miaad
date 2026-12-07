@@ -245,6 +245,49 @@ class SupabaseBookingRepository implements BookingRepository {
     );
   });
 
+  @override
+  Future<void> submitComplaint(String body) =>
+      _guard(() => _db.from('complaints').insert({'body': body.trim()}));
+
+  @override
+  Future<void> requestRoute({required String destination, required String area}) =>
+      _guard(() => _db.from('route_requests').insert({'destination': destination.trim(), 'area': area.trim()}));
+
+  @override
+  Future<void> deleteAccount() => _guard(() => _db.rpc<dynamic>('delete_my_account'));
+
+  @override
+  Future<List<StudentMessage>> staffMessages() => _guard(() async {
+    const who = 'profiles(full_name, phone)';
+    final complaints = await _db.from('complaints').select('id, body, resolution, created_at, $who');
+    final requests = await _db.from('route_requests').select('id, destination, area, created_at, $who');
+    StudentMessage msg(Map<String, dynamic> r, {required bool complaint, required String text}) => StudentMessage(
+      id: r['id'] as String,
+      isComplaint: complaint,
+      studentName: r['profiles']['full_name'] as String,
+      phone: r['profiles']['phone'] as String,
+      text: text,
+      createdAt: DateTime.parse(r['created_at'] as String),
+      resolution: r['resolution'] as String?,
+    );
+    return [
+      for (final r in complaints) msg(r, complaint: true, text: r['body'] as String),
+      for (final r in requests) msg(r, complaint: false, text: '${r['destination']} — ${r['area']}'),
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  });
+
+  @override
+  Future<void> staffCloseComplaint(String id, String resolution) => _guard(
+    () => _db
+        .from('complaints')
+        .update({
+          'status': 'closed',
+          'resolution': resolution.trim(),
+          'handled_by': _auth.currentUser!.id,
+        })
+        .eq('id', id),
+  );
+
   // -------------------------------------------------------------------------
   // Refunds and the weekly report (admin pages; not part of BookingRepository
   // because the demo keeps these in the admin providers).

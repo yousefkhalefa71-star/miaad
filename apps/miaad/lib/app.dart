@@ -5,6 +5,7 @@ import 'package:miaad_core/miaad_core.dart';
 
 import 'admin/admin_shell.dart';
 import 'data/providers.dart';
+import 'screens/account_pages.dart';
 import 'screens/account_screen.dart';
 import 'screens/book_week_screen.dart';
 import 'screens/booking_done_screen.dart';
@@ -29,6 +30,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final stage = ref.read(authProvider).stage;
       final path = state.matchedLocation;
+      if (path == '/privacy') return null;  // linked from the sign-up consent too
       return switch (stage) {
         AuthStage.signedOut => _signInPaths.contains(path) ? null : '/welcome',
         AuthStage.staff => path == '/admin' ? null : '/admin',
@@ -40,6 +42,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/welcome', pageBuilder: (context, state) => _page(state, const SignInScreen())),
       GoRoute(path: '/signup', pageBuilder: (context, state) => _page(state, const SignUpScreen())),
       GoRoute(path: '/register', pageBuilder: (context, state) => _page(state, const RegisterScreen())),
+      GoRoute(path: '/privacy', pageBuilder: (context, state) => _page(state, const PrivacyScreen())),
       GoRoute(path: '/admin', pageBuilder: (context, state) => _page(state, const AdminShell())),
       GoRoute(
         path: '/done/:orderId',
@@ -89,7 +92,16 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
-            routes: [GoRoute(path: '/account', pageBuilder: (context, state) => _page(state, const AccountScreen()))],
+            routes: [
+              GoRoute(
+                path: '/account',
+                pageBuilder: (context, state) => _page(state, const AccountScreen()),
+                routes: [
+                  GoRoute(path: 'complaint', pageBuilder: (context, state) => _page(state, const ComplaintScreen())),
+                  GoRoute(path: 'route-request', pageBuilder: (context, state) => _page(state, const RouteRequestScreen())),
+                ],
+              ),
+            ],
           ),
         ],
       ),

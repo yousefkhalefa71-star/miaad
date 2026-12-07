@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:miaad_core/miaad_core.dart';
 
 import '../data/providers.dart';
+import 'account_pages.dart';
 import '../data/trips.dart';
 import '../widgets/cancel_day.dart';
 import '../widgets/ui.dart';
@@ -92,17 +93,13 @@ class TripDetailsScreen extends ConsumerWidget {
               ),
             ),
           FilledButton.icon(
-            onPressed: () =>
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(const SnackBar(content: Text('هيفتح واتساب الإدارة لما الرقم يتضاف.'))),
+            onPressed: () => openSupportWhatsapp(context, ref),
             icon: const Icon(Icons.phone_outlined),
             label: const Text('تواصل معنا'),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
-            onPressed: () =>
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(const SnackBar(content: Text('الإبلاغ عن مشكلة هيتوصل في الخطوة الجاية.'))),
+            onPressed: () => context.push('/account/complaint'),
             icon: const Icon(Icons.warning_amber_rounded),
             label: const Text('إبلاغ عن مشكلة'),
           ),

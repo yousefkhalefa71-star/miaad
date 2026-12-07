@@ -59,6 +59,18 @@ abstract interface class BookingRepository {
 
   /// The student sees [reason] and is asked to pay again.
   Future<void> staffRejectTransfer(String orderId, String reason);
+
+  // Student → management, from the account page.
+  Future<void> submitComplaint(String body);
+  Future<void> requestRoute({required String destination, required String area});
+
+  /// Refused with `has_upcoming_bookings` while a booking or payment is open.
+  /// The caller signs out afterwards.
+  Future<void> deleteAccount();
+
+  /// Staff: complaints and route requests, newest first.
+  Future<List<StudentMessage>> staffMessages();
+  Future<void> staffCloseComplaint(String id, String resolution);
 }
 
 /// Thrown with the same codes the database raises, so the UI handles both alike.
@@ -84,6 +96,7 @@ class DemoBookingRepository implements BookingRepository {
   final _accounts = <String, StudentProfile>{};
   final _passwords = <String, String>{};
   final _transfers = <String, ({PaymentMethod method, String ref})>{};
+  final _messages = <StudentMessage>[];
   final _random = Random();
   String? _login;
   StudentProfile? _profile;
@@ -282,6 +295,52 @@ class DemoBookingRepository implements BookingRepository {
     _orders[i] = _orders[i].copyWith(status: OrderStatus.pendingPayment);
   }
 
+  StudentProfile _me() => _profile ?? (throw const RepositoryException('not_authenticated'));
+
+  void _addMessage({required bool isComplaint, required String text}) => _messages.add(
+    StudentMessage(
+      id: 'm${_messages.length}',
+      isComplaint: isComplaint,
+      studentName: _me().fullName,
+      phone: _me().phone,
+      text: text,
+      createdAt: _clock(),
+    ),
+  );
+
+  @override
+  Future<void> submitComplaint(String body) async => _addMessage(isComplaint: true, text: body.trim());
+
+  @override
+  Future<void> requestRoute({required String destination, required String area}) async =>
+      _addMessage(isComplaint: false, text: '${destination.trim()} — ${area.trim()}');
+
+  @override
+  Future<void> deleteAccount() async {
+    final phone = _me().phone;
+    final now = _clock();
+    final today = DateTime(now.year, now.month, now.day);
+    final open = _orders.any(
+      (o) =>
+          _orderOwner[o.id] == phone &&
+          (o.status == OrderStatus.pendingPayment ||
+              o.status == OrderStatus.paymentSubmitted ||
+              (o.status == OrderStatus.paid && o.days.any((d) => !d.date.isBefore(today)))),
+    );
+    if (open) throw const RepositoryException('has_upcoming_bookings');
+    _accounts.remove(phone);
+    _passwords.remove(phone);
+  }
+
+  @override
+  Future<List<StudentMessage>> staffMessages() async => _messages.reversed.toList();
+
+  @override
+  Future<void> staffCloseComplaint(String id, String resolution) async {
+    final i = _messages.indexWhere((m) => m.id == id);
+    _messages[i] = _messages[i].close(resolution.trim());
+  }
+
   /// Tests only.
   void debugConfirmPayment(String orderId) =>
       _orders[_staffIndex(orderId)] = _orders[_staffIndex(orderId)].copyWith(status: OrderStatus.paid);
@@ -306,4 +365,37 @@ class StaffOrder {
 
   /// The transfer waiting for a check, when there is one.
   final ({PaymentMethod method, String ref})? transfer;
+}
+
+/// A complaint or a route request, as staff see it.
+class StudentMessage {
+  const StudentMessage({
+    required this.id,
+    required this.isComplaint,
+    required this.studentName,
+    required this.phone,
+    required this.text,
+    required this.createdAt,
+    this.resolution,
+  });
+
+  final String id;
+  final bool isComplaint;
+  final String studentName;
+  final String phone;
+  final String text;
+  final DateTime createdAt;
+
+  /// Staff's reply; set once the complaint is closed.
+  final String? resolution;
+
+  StudentMessage close(String resolution) => StudentMessage(
+    id: id,
+    isComplaint: isComplaint,
+    studentName: studentName,
+    phone: phone,
+    text: text,
+    createdAt: createdAt,
+    resolution: resolution,
+  );
 }

@@ -50,6 +50,8 @@ const rpcErrorMessages = <String, String>{
   'email_confirm_on': 'إنشاء الحسابات مقفول من الإعدادات — بلّغ الإدارة (Confirm email لازم يتقفل في Supabase).',
   'phone_taken': 'الرقم ده عنده حساب بالفعل — ادخل بيه.',
   'phone_required': 'اكتب رقم موبايلك عشان الإدارة توصلك.',
+  'has_upcoming_bookings': 'عندك حجز جاي أو دفع لسه مخلصش — لغيه أو استنى يعدّي، وبعدين امسح الحساب.',
+  'staff_account': 'ده حساب موظف — المالك يشيله من الإدارة الأول.',
   'invalid_code': 'الكود ٦ أرقام.',
   'name_required': 'اكتب اسمك بالكامل.',
   'university_required': 'اكتب اسم جامعتك.',

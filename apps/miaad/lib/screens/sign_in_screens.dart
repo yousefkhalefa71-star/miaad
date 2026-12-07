@@ -302,6 +302,10 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> with _Busy {
             controlAffinity: ListTileControlAffinity.leading,
             title: const Text('موافق إن ميعاد يستخدم اسمي ورقمي ونقطة ركوبي لتنظيم الرحلات، حسب سياسة الخصوصية.'),
           ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(onPressed: () => context.push('/privacy'), child: const Text('اقرا سياسة الخصوصية')),
+          ),
           const SizedBox(height: 8),
           FilledButton(
             key: const Key('sign-up'),

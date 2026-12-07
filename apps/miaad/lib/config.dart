@@ -15,5 +15,8 @@ abstract final class AppConfig {
   /// Who collects cash in V1 (docs/business-model.md: cash to operations).
   static const cashCollector = String.fromEnvironment('PAY_CASH_COLLECTOR', defaultValue: 'مدير التشغيل');
 
+  /// Management's WhatsApp, international form without '+'.
+  static const supportWhatsapp = String.fromEnvironment('SUPPORT_WHATSAPP', defaultValue: '201032453163');
+
   static bool get hasSupabase => supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
 }

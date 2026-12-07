@@ -8,6 +8,7 @@ import 'data/staff_session.dart';
 import 'screens/bookings_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/fleet_plan_screen.dart';
+import 'screens/messages_screen.dart';
 import 'screens/payments_review_screen.dart';
 import 'screens/prices_screen.dart';
 import 'screens/refunds_screen.dart';
@@ -32,6 +33,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
     (Icons.home_rounded, 'لوحة التحكم', DashboardScreen(), Permission.viewDashboard),
     (Icons.payments_outlined, 'الدفع', PaymentsReviewScreen(), Permission.reviewPayments),
     (Icons.event_note_outlined, 'الحجوزات', BookingsScreen(), Permission.viewBookingsAndManifests),
+    (Icons.forum_outlined, 'رسائل الطلاب', MessagesScreen(), Permission.viewBookingsAndManifests),
     (Icons.undo, 'الاستردادات', RefundsScreen(), Permission.payOutPolicyRefund),
     (Icons.airport_shuttle_outlined, 'خطة العربيات', FleetPlanScreen(), Permission.viewFleetPlan),
     (Icons.summarize_outlined, 'الكشف الأسبوعي', WeeklyReportScreen(), Permission.viewWeeklyReport),
@@ -44,10 +46,10 @@ class _AdminShellState extends ConsumerState<AdminShell> {
     final me = ref.watch(currentStaffProvider);
     // Signed out or suspended: the router is about to leave this page.
     if (me == null) return const SizedBox.shrink();
-    // Payments, refunds and the weekly report read the database; the rest show demo data.
+    // Payments, refunds, the weekly report and student messages read the database; the rest show demo data.
     // shortcut: staff are added with SQL (docs/supabase-setup.md step 6) until the staff page uses the staff RPCs.
     final live = ref.watch(repositoryProvider) is SupabaseBookingRepository;
-    const livePages = {Permission.reviewPayments, Permission.payOutPolicyRefund, Permission.viewWeeklyReport};
+    const livePages = {PaymentsReviewScreen, RefundsScreen, WeeklyReportScreen, MessagesScreen};
     final pages = [
       for (final p in _pages)
         if (can(me.role, p.$4) && !(live && p.$4 == Permission.manageStaff)) p,
@@ -137,7 +139,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
               index: index,
               children: [
                 for (final p in pages)
-                  live && !livePages.contains(p.$4)
+                  live && !livePages.contains(p.$3.runtimeType)
                       ? Column(
                           children: [
                             MaterialBanner(

@@ -134,3 +134,34 @@ exception when others then
   raise notice 'ok: taken phone refused (%)', sqlerrm;
 end $$;
 reset role;
+
+-- ===== students delete their own account =====
+insert into auth.users (id, email) values ('88888888-8888-8888-8888-888888888888', '201288880000@phone.miaad.app');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);  -- has upcoming bookings
+do $$ begin
+  perform public.delete_my_account();
+  raise exception 'BUG: deleted with upcoming bookings';
+exception when others then
+  if sqlerrm like 'BUG%' then raise; end if;
+  raise notice 'ok: delete refused (%)', sqlerrm;
+end $$;
+select set_config('request.jwt.claim.sub', '55555555-5555-5555-5555-555555555555', false);  -- has a complaint
+insert into public.complaints (body) values ('العربية اتأخرت نص ساعة');
+insert into public.route_requests (destination, area) values ('جامعة عين شمس', 'مدينة نصر');
+select public.delete_my_account();
+select set_config('request.jwt.claim.sub', '88888888-8888-8888-8888-888888888888', false);  -- nothing on record
+select public.register_profile('طالب هيمشي', 'الشروق');
+select public.delete_my_account();
+reset role;
+do $$ begin
+  if exists (select 1 from auth.users where id = '88888888-8888-8888-8888-888888888888') then
+    raise exception 'BUG: clean account not deleted'; end if;
+  if (select full_name || phone from public.profiles where id = '55555555-5555-5555-5555-555555555555')
+     <> 'حساب محذوفdeleted-55555555-5555-5555-5555-555555555555' then raise exception 'BUG: not anonymized'; end if;
+  if exists (select 1 from auth.users where email = '201155550000@phone.miaad.app') then
+    raise exception 'BUG: number not freed'; end if;
+  if exists (select 1 from public.route_requests where student_id = '55555555-5555-5555-5555-555555555555') then
+    raise exception 'BUG: route request kept'; end if;
+  raise notice 'ok: account deletion';
+end $$;
