@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:miaad_core/miaad_core.dart';
 
@@ -101,8 +103,8 @@ class OrdersNotifier extends AsyncNotifier<List<WeekOrder>> {
   Future<WeekOrder> create({required DateTime weekStart, required Stop stop, required List<DayChoice> days}) =>
       _mutate(() => _repo.createOrder(weekStart: weekStart, stop: stop, days: days));
 
-  Future<WeekOrder> pay({required String orderId, required PaymentMethod method, required String transactionRef}) =>
-      _mutate(() => _repo.submitPayment(orderId: orderId, method: method, transactionRef: transactionRef));
+  Future<WeekOrder> pay({required String orderId, required PaymentMethod method, required Uint8List proof}) =>
+      _mutate(() => _repo.submitPayment(orderId: orderId, method: method, proof: proof));
 
   Future<WeekOrder> cancelDay({required String orderId, required DateTime date}) =>
       _mutate(() => _repo.cancelDay(orderId: orderId, date: date));

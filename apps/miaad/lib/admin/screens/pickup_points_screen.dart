@@ -30,7 +30,7 @@ class _PickupPointsScreenState extends ConsumerState<PickupPointsScreen> {
     final stops = await ref.read(repositoryProvider).stops();
     if (!mounted) return;
     setState(() {
-      _points = [for (final s in stops) (id: s.id, name: s.name, departure: s.departure)];
+      _points = [for (final s in stops) (id: s.id, name: s.name, departure: s.departure, isStart: s.isStart)];
       _dirty = false;
     });
   }
@@ -84,7 +84,8 @@ class _PickupPointsScreenState extends ConsumerState<PickupPointsScreen> {
               children: [
                 const Text(
                   'الترتيب هنا هو ترتيب الركوب. التعديلات ما بتتطبقش غير لما تدوس "حفظ"، '
-                  'والطلاب الحاجزين على نقطة بيشوفوا ميعادها الجديد على طول.',
+                  'والطلاب الحاجزين على نقطة بيشوفوا ميعادها الجديد على طول. '
+                  '"نقطة بداية" يعني العربيات بتطلع منها، والنقط اللي بعدها بتركب في الكراسي الفاضية.',
                   style: TextStyle(color: MiaadColors.muted),
                 ),
                 const SizedBox(height: 12),
@@ -94,13 +95,20 @@ class _PickupPointsScreenState extends ConsumerState<PickupPointsScreen> {
                       key: Key('point-$i'),
                       leading: CircleAvatar(child: Text(arabicDigits(i + 1))),
                       title: Text(p.name),
-                      subtitle: Text('تحرك ${arabicClock(p.departure)}${p.id == null ? ' · جديدة' : ''}'),
+                      subtitle: Text(
+                        'تحرك ${arabicClock(p.departure)}${p.isStart ? ' · نقطة بداية 🚐' : ''}'
+                        '${p.id == null ? ' · جديدة' : ''}',
+                      ),
                       onTap: () => _edit(index: i),
                       trailing: PopupMenuButton<void Function(List<PickupPoint>)>(
                         key: Key('point-menu-$i'),
                         tooltip: 'ترتيب أو شيل',
                         onSelected: _change,
                         itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: (l) => l[i] = (id: p.id, name: p.name, departure: p.departure, isStart: !p.isStart),
+                            child: Text(p.isStart ? 'مش نقطة بداية' : 'نقطة بداية (عربيات بتطلع منها)'),
+                          ),
                           if (i > 0)
                             PopupMenuItem(value: (l) => l.insert(i - 1, l.removeAt(i)), child: const Text('لفوق ↑')),
                           if (i < points.length - 1)
@@ -121,8 +129,7 @@ class _PickupPointsScreenState extends ConsumerState<PickupPointsScreen> {
                   icon: const Icon(Icons.save_outlined),
                   label: const Text('حفظ'),
                 ),
-                if (_dirty)
-                  TextButton(onPressed: _busy ? null : _load, child: const Text('ارجع للمحفوظ')),
+                if (_dirty) TextButton(onPressed: _busy ? null : _load, child: const Text('ارجع للمحفوظ')),
               ],
             ),
     );
@@ -149,8 +156,12 @@ class _PointDialogState extends State<_PointDialog> {
 
   Future<void> _pickTime() async {
     final [h, m] = _time.split(':').map(int.parse).toList();
-    final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: h, minute: m));
-    if (t != null) setState(() => _time = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}');
+    final t = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: h, minute: m),
+    );
+    if (t == null) return;
+    setState(() => _time = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}');
   }
 
   @override
@@ -181,7 +192,12 @@ class _PointDialogState extends State<_PointDialog> {
         key: const Key('point-ok'),
         onPressed: _name.text.trim().length < 2
             ? null
-            : () => Navigator.pop(context, (id: widget.point?.id, name: _name.text.trim(), departure: _time)),
+            : () => Navigator.pop(context, (
+                id: widget.point?.id,
+                name: _name.text.trim(),
+                departure: _time,
+                isStart: widget.point?.isStart ?? false,
+              )),
         child: const Text('تمام'),
       ),
     ],

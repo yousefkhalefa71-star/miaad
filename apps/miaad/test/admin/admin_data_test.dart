@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:miaad_app/admin/data/admin_data.dart';
+import 'package:miaad_app/admin/data/money.dart';
 
 void main() {
   final now = DateTime(2027, 2, 3, 12); // Wednesday
@@ -32,12 +33,45 @@ void main() {
     });
   });
 
-  group('return at 2:30', () {
-    test('only full vehicles leave early; the rest wait for 4:00', () {
-      expect(earlyReturnPlan(13), (vehicles: 0, leaving: 0, waiting: 13));
-      expect(earlyReturnPlan(14), (vehicles: 1, leaving: 14, waiting: 0));
-      expect(earlyReturnPlan(31), (vehicles: 2, leaving: 28, waiting: 3));
+  group('morning seats', () {
+    const shibin = Zone('المحطة ١', '08:00', ['شبين'], id: 'z1', isStart: true);
+    const kafrShibin = Zone('المحطة ٢', '08:02', ['كفر شبين'], id: 'z2', isStart: true);
+    const morour = Zone('المحطة ٣', '08:05', ['المرور'], id: 'z3');
+    List<AdminBooking> at(Zone z, int n) => [
+      for (var i = 0; i < n; i++)
+        AdminBooking(studentName: 's', phone: '', date: DateTime(2027), zone: z, stop: '', returnTime: ReturnTime.main),
+    ];
+    FleetRow from(Zone z, int n) => (startZoneId: z.id, returnTime: null, kind: 'microbus', vehicles: n);
+    const seats = {'microbus': 14};
+
+    test('free seats of the start points take the other points', () {
+      final c = morningCheck(
+        rows: [from(shibin, 2), from(kafrShibin, 1)],
+        zones: const [shibin, kafrShibin, morour],
+        riders: [...at(shibin, 20), ...at(kafrShibin, 10), ...at(morour, 12)],
+        seatsByKind: seats,
+      );
+      expect(c.seats, 42);
+      expect(c.freeForOthers, 8 + 4);
+      expect(c.short, 0);
     });
+
+    test('a start point without enough vehicles is short even if others have room', () {
+      final c = morningCheck(
+        rows: [from(shibin, 3), from(kafrShibin, 0)],
+        zones: const [shibin, kafrShibin, morour],
+        riders: [...at(shibin, 10), ...at(kafrShibin, 5), ...at(morour, 40)],
+        seatsByKind: seats,
+      );
+      expect(c.short, 5 + (40 - 32));
+    });
+  });
+
+  test('management moves a student between return times', () async {
+    final c = container();
+    final b = c.read(dayBookingsProvider).firstWhere((b) => b.returnTime == ReturnTime.main);
+    await c.read(returnMovesProvider.notifier).move(b, ReturnTime.early);
+    expect(c.read(weekBookingsProvider).firstWhere((x) => x.id == b.id).returnTime, ReturnTime.early);
   });
 
   group('manifest', () {

@@ -1,8 +1,17 @@
 import 'package:miaad_core/miaad_core.dart';
 
 class Stop {
-  const Stop({required this.id, required this.name, required this.zoneName, required this.departure});
+  const Stop({
+    required this.id,
+    required this.name,
+    required this.zoneName,
+    required this.departure,
+    this.isStart = false,
+  });
   final String id;
+
+  /// Vehicles leave from here; later points ride in their free seats.
+  final bool isStart;
   final String name;
   final String zoneName;
 

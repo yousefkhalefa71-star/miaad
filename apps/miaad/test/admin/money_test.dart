@@ -132,8 +132,16 @@ void main() {
         weekStart: saturday,
         bookings: bookings,
         refunds: refunds,
-        planner: FleetPlanner([microbus]),
-        zones: [zone],
+        fleet: {
+          saturday: [(startZoneId: 'z', returnTime: null, kind: 'mb', vehicles: 1)],
+          // 2 in the morning, 1 + 1 back: still 2 vehicles hired that day.
+          saturday.add(const Duration(days: 1)): [
+            (startZoneId: 'z', returnTime: null, kind: 'mb', vehicles: 2),
+            (startZoneId: null, returnTime: ReturnTime.early, kind: 'mb', vehicles: 1),
+            (startZoneId: null, returnTime: ReturnTime.main, kind: 'mb', vehicles: 1),
+          ],
+        },
+        options: [microbus],
       );
 
       expect(report.studentDays, 25);
@@ -141,7 +149,6 @@ void main() {
       expect(report.collectedByMethod[PaymentMethod.instapay], 6 * 120);
       expect(report.collectedByMethod[PaymentMethod.cash], 4 * 120);
       expect(report.collectedByMethod[PaymentMethod.wallet], 15 * 120);
-      // Saturday 10 students → 1 microbus; Sunday 15 → 2 microbuses (microbus only).
       expect(report.vehicleDays, 3);
       expect(report.operatorCost, 3000);
       expect(report.refundsPaidOut, 120);
@@ -150,13 +157,13 @@ void main() {
       expect(report.toCsv(), contains('total,25,3000,3,3000'));
     });
 
-    test('with no agreed vehicle rate yet, the report still works and plans no vehicles', () {
+    test('before management sets vehicles, the report still works and has no vehicles', () {
       final report = buildWeeklyReport(
         weekStart: saturday,
         bookings: [booking(saturday, PaymentMethod.cash)],
         refunds: const [],
-        planner: null,
-        zones: [zone],
+        fleet: const {},
+        options: [microbus],
       );
       expect(report.studentDays, 1);
       expect(report.vehicleDays, 0);
@@ -168,13 +175,12 @@ void main() {
         weekStart: saturday,
         bookings: [booking(saturday, PaymentMethod.instapay)],
         refunds: const [],
-        planner: FleetPlanner([microbus]),
-        zones: [const Zone('منطقة', '', [])], // another instance, same zone
+        fleet: const {},
+        options: [microbus],
         collectedByMethod: {PaymentMethod.instapay: 240},
       );
       expect(report.collected, 240, reason: 'a paid day cancelled later was still collected');
       expect(report.days.first.revenue, 120);
-      expect(report.vehicleDays, 1, reason: 'zones match by name');
     });
   });
 
@@ -229,6 +235,8 @@ void main() {
 
     test('a booking row finds its zone by name', () {
       final zone = zoneFromRow({
+        'id': 'z1',
+        'is_start': true,
         'name': 'منطقة ١',
         'departure_time': '06:45:00',
         'stops': [
@@ -239,23 +247,28 @@ void main() {
       });
       expect(zone.departure, '06:45');
       expect(zone.stops, ['أ', 'ب']);
+      expect(zone.isStart, isTrue);
 
-      final b = adminBookingFromRow({
-        'service_date': '2026-12-12',
-        'price': 120,
-        'profiles': {'full_name': 'Student Test', 'phone': '201000000002'},
-        'stops': {
-          'name': 'أ',
-          'zones': {'name': 'منطقة ١'},
+      final b = adminBookingFromRow(
+        {
+          'id': 'b1',
+          'service_date': '2026-12-12',
+          'price': 120,
+          'profiles': {'full_name': 'Student Test', 'phone': '201000000002'},
+          'stops': {
+            'name': 'أ',
+            'zones': {'name': 'منطقة ١'},
+          },
+          'return_slots': {'is_main': false},
+          'orders': {
+            'status': 'paid',
+            'payments': [
+              {'method': 'cash', 'status': 'confirmed'},
+            ],
+          },
         },
-        'return_slots': {'is_main': false},
-        'orders': {
-          'status': 'paid',
-          'payments': [
-            {'method': 'cash', 'status': 'confirmed'},
-          ],
-        },
-      }, [zone]);
+        [zone],
+      );
       expect(b.zone, same(zone));
       expect(b.date, DateTime(2026, 12, 12));
       expect(b.method, PaymentMethod.cash);

@@ -1,7 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:miaad_core/miaad_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../admin/data/admin_data.dart' show PriceRule;
+import '../admin/data/admin_data.dart' show PriceRule, ReturnTime, VehicleRate, VehicleType;
 import '../admin/data/money.dart';
 import '../admin/data/staff_session.dart' show StaffMember;
 
@@ -64,6 +66,8 @@ class SupabaseBookingRepository implements BookingRepository {
       return await call();
     } on PostgrestException catch (e) {
       throw RepositoryException(e.message);
+    } on StorageException catch (e) {
+      throw RepositoryException(e.statusCode == '413' ? 'proof_too_big' : 'upload_failed');
     } on AuthException catch (e) {
       throw RepositoryException(switch (e.code) {
         'invalid_credentials' => 'invalid_credentials',
@@ -132,7 +136,7 @@ class SupabaseBookingRepository implements BookingRepository {
     final route = await _route();
     final rows = await _db
         .from('stops')
-        .select('id, name, sort_order, zones!inner(name, departure_time, sort_order, route_id, is_active)')
+        .select('id, name, sort_order, zones!inner(name, departure_time, sort_order, route_id, is_active, is_start)')
         .eq('is_active', true)
         .eq('zones.route_id', route)
         .eq('zones.is_active', true);
@@ -187,17 +191,17 @@ class SupabaseBookingRepository implements BookingRepository {
       });
 
   @override
-  Future<WeekOrder> submitPayment({
-    required String orderId,
-    required PaymentMethod method,
-    required String transactionRef,
-  }) => _guard(() async {
-    await _db.rpc<dynamic>(
-      'submit_payment',
-      params: {'p_order': orderId, 'p_method': method.wire, 'p_transaction_ref': transactionRef},
-    );
-    return _order(orderId);
-  });
+  Future<WeekOrder> submitPayment({required String orderId, required PaymentMethod method, required Uint8List proof}) =>
+      _guard(() async {
+        // The database checks the file is in this student's folder for this order.
+        final path = '${_auth.currentUser!.id}/$orderId/${DateTime.now().millisecondsSinceEpoch}.jpg';
+        await _proofs.uploadBinary(path, proof, fileOptions: const FileOptions(contentType: 'image/jpeg'));
+        await _db.rpc<dynamic>(
+          'submit_payment',
+          params: {'p_order': orderId, 'p_method': method.wire, 'p_proof_path': path},
+        );
+        return _order(orderId);
+      });
 
   @override
   Future<WeekOrder> cancelDay({required String orderId, required DateTime date}) => _guard(() async {
@@ -246,9 +250,21 @@ class SupabaseBookingRepository implements BookingRepository {
     );
   });
 
+  StorageFileApi get _proofs => _db.storage.from('payment-proofs');
+
   @override
-  Future<void> submitComplaint(String body) =>
-      _guard(() => _db.from('complaints').insert({'body': body.trim()}));
+  Future<Uint8List> staffProof(String path) => _guard(() => _proofs.download(path));
+
+  @override
+  Future<void> staffPurgeOldProofs() => _guard(() async {
+    final paths = [for (final p in await _db.rpc<List<dynamic>>('old_payment_proofs')) p as String];
+    if (paths.isEmpty) return;
+    await _proofs.remove(paths);
+    await _db.rpc<dynamic>('clear_purged_proofs');
+  });
+
+  @override
+  Future<void> submitComplaint(String body) => _guard(() => _db.from('complaints').insert({'body': body.trim()}));
 
   @override
   Future<void> requestRoute({required String destination, required String area}) =>
@@ -281,11 +297,7 @@ class SupabaseBookingRepository implements BookingRepository {
   Future<void> staffCloseComplaint(String id, String resolution) => _guard(
     () => _db
         .from('complaints')
-        .update({
-          'status': 'closed',
-          'resolution': resolution.trim(),
-          'handled_by': _auth.currentUser!.id,
-        })
+        .update({'status': 'closed', 'resolution': resolution.trim(), 'handled_by': _auth.currentUser!.id})
         .eq('id', id),
   );
 
@@ -294,7 +306,9 @@ class SupabaseBookingRepository implements BookingRepository {
     () => _db.rpc<dynamic>(
       'save_pickup_points',
       params: {
-        'p_points': [for (final p in points) {'id': p.id, 'name': p.name.trim(), 'departure': p.departure}],
+        'p_points': [
+          for (final p in points) {'id': p.id, 'name': p.name.trim(), 'departure': p.departure, 'is_start': p.isStart},
+        ],
       },
     ),
   );
@@ -349,7 +363,9 @@ class SupabaseBookingRepository implements BookingRepository {
         .select('price_per_day, late_surcharge, effective_from, note, created_at, created_by')
         .eq('route_id', await _route())
         .order('effective_from');
-    final names = {for (final s in await _db.from('staff').select('user_id, display_name')) s['user_id']: s['display_name']};
+    final names = {
+      for (final s in await _db.from('staff').select('user_id, display_name')) s['user_id']: s['display_name'],
+    };
     return [
       for (final r in rows)
         PriceRule(
@@ -379,14 +395,103 @@ class SupabaseBookingRepository implements BookingRepository {
     });
   });
 
+  Future<List<VehicleType>> staffVehicleTypes() => _guard(() async {
+    final rows = await _db.from('vehicle_types').select('kind, name, default_seats').order('default_seats');
+    return [
+      for (final r in rows) (kind: r['kind'] as String, name: r['name'] as String, seats: r['default_seats'] as int),
+    ];
+  });
+
+  /// Rate history, newest first (owners only; others get nothing under RLS).
+  Future<List<VehicleRate>> staffVehicleRates() => _guard(() async {
+    final rows = await _db
+        .from('vehicle_type_rates')
+        .select('daily_rate, effective_from, vehicle_types(kind, name)')
+        .order('effective_from', ascending: false);
+    return [
+      for (final r in rows)
+        (
+          kind: r['vehicle_types']['kind'] as String,
+          name: r['vehicle_types']['name'] as String,
+          dailyRate: r['daily_rate'] as num,
+          effectiveFrom: parseDate(r['effective_from'] as String),
+        ),
+    ];
+  });
+
+  /// Owners only. V1 has one operator (مكتب السياحة).
+  Future<void> staffAddVehicleRate({required String kind, required num dailyRate, required DateTime effectiveFrom}) =>
+      _guard(() async {
+        final operator = await _db.from('operators').select('id').order('created_at').limit(1).single();
+        final type = await _db.from('vehicle_types').select('id').eq('kind', kind).single();
+        await _db.from('vehicle_type_rates').insert({
+          'operator_id': operator['id'],
+          'vehicle_type_id': type['id'],
+          'daily_rate': dailyRate,
+          'effective_from': formatDate(effectiveFrom),
+        });
+      });
+
   /// Vehicle types with an agreed rate today. The rate is null for non-owners.
   Future<List<({String kind, String name, int seats, num? dailyRate})>> staffVehicleOptions() => _guard(() async {
     final rows = await _db.rpc<List<dynamic>>('fleet_vehicle_options');
     return [
       for (final r in rows.cast<Map<String, dynamic>>())
-        (kind: r['kind'] as String, name: r['name'] as String, seats: r['seats'] as int, dailyRate: r['daily_rate'] as num?),
+        (
+          kind: r['kind'] as String,
+          name: r['name'] as String,
+          seats: r['seats'] as int,
+          dailyRate: r['daily_rate'] as num?,
+        ),
     ];
   });
+
+  /// Vehicles management set for each day of the week of [weekStart].
+  Future<Map<DateTime, List<FleetRow>>> staffDayFleet(DateTime weekStart) => _guard(() async {
+    final days = operatingDays(weekStart);
+    final rows = await _db
+        .from('day_fleet')
+        .select('service_date, start_zone_id, vehicles, vehicle_types(kind), return_slots(is_main)')
+        .eq('route_id', await _route())
+        .gte('service_date', formatDate(days.first))
+        .lte('service_date', formatDate(days.last));
+    final out = <DateTime, List<FleetRow>>{};
+    for (final r in rows) {
+      final slot = r['return_slots'] as Map?;
+      (out[parseDate(r['service_date'] as String)] ??= []).add((
+        startZoneId: r['start_zone_id'] as String?,
+        returnTime: slot == null ? null : (slot['is_main'] == true ? ReturnTime.main : ReturnTime.early),
+        kind: r['vehicle_types']['kind'] as String,
+        vehicles: r['vehicles'] as int,
+      ));
+    }
+    return out;
+  });
+
+  /// Replaces [day]'s plan (managers and owners).
+  Future<void> staffSaveDayFleet(DateTime day, List<FleetRow> rows) => _guard(() async {
+    final slots = await returnSlots();
+    String? slotId(ReturnTime? t) => t == null ? null : slots.firstWhere((s) => s.isMain == (t == ReturnTime.main)).id;
+    await _db.rpc<dynamic>(
+      'save_day_fleet',
+      params: {
+        'p_date': formatDate(day),
+        'p_rows': [
+          for (final r in rows)
+            {
+              'start_zone_id': r.startZoneId,
+              'return_slot_id': slotId(r.returnTime),
+              'kind': r.kind,
+              'vehicles': r.vehicles,
+            },
+        ],
+      },
+    );
+  });
+
+  /// Moves one student's day to another return time (managers and owners).
+  Future<void> staffSetReturnSlot(String bookingId, String slotId) =>
+      _guard(() => _db.rpc<dynamic>('staff_set_return_slot', params: {'p_booking': bookingId, 'p_slot': slotId}));
 
   /// Zones, paid bookings, confirmed payments and refunds for the week of [weekStart].
   Future<LiveWeek> staffWeek(DateTime weekStart) => _guard(() async {

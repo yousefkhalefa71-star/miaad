@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:miaad_core/miaad_core.dart';
 
@@ -39,11 +40,9 @@ abstract interface class BookingRepository {
   Future<num> pricePerDay();
   Future<List<WeekOrder>> orders();
   Future<WeekOrder> createOrder({required DateTime weekStart, required Stop stop, required List<DayChoice> days});
-  Future<WeekOrder> submitPayment({
-    required String orderId,
-    required PaymentMethod method,
-    required String transactionRef,
-  });
+
+  /// [proof] is the screenshot of the transfer (JPEG), checked by staff.
+  Future<WeekOrder> submitPayment({required String orderId, required PaymentMethod method, required Uint8List proof});
 
   /// Cancel one day before the weekly cutoff. Paid days become a refund due.
   Future<WeekOrder> cancelDay({required String orderId, required DateTime date});
@@ -59,6 +58,12 @@ abstract interface class BookingRepository {
 
   /// The student sees [reason] and is asked to pay again.
   Future<void> staffRejectTransfer(String orderId, String reason);
+
+  /// The transfer screenshot at [path] (from [StaffOrder.transfer]).
+  Future<Uint8List> staffProof(String path);
+
+  /// Removes screenshots of weeks that are over; they are only needed while staff check them.
+  Future<void> staffPurgeOldProofs();
 
   // Student → management, from the account page.
   Future<void> submitComplaint(String body);
@@ -77,7 +82,7 @@ abstract interface class BookingRepository {
   Future<void> staffSavePickupPoints(List<PickupPoint> points);
 }
 
-typedef PickupPoint = ({String? id, String name, String departure});
+typedef PickupPoint = ({String? id, String name, String departure, bool isStart});
 
 /// Thrown with the same codes the database raises, so the UI handles both alike.
 class RepositoryException implements Exception {
@@ -101,14 +106,15 @@ class DemoBookingRepository implements BookingRepository {
   final _orderOwner = <String, String>{};
   final _accounts = <String, StudentProfile>{};
   final _passwords = <String, String>{};
-  final _transfers = <String, ({PaymentMethod method, String ref})>{};
+  final _transfers = <String, PaymentMethod>{};
+  final _proofs = <String, Uint8List>{};
   final _messages = <StudentMessage>[];
   final _random = Random();
   String? _login;
   StudentProfile? _profile;
 
   var _stops = const [
-    Stop(id: 's1', name: 'شبين القناطر — بجوار المحكمة', zoneName: 'المحطة ١', departure: '08:00'),
+    Stop(id: 's1', name: 'شبين القناطر — بجوار المحكمة', zoneName: 'المحطة ١', departure: '08:00', isStart: true),
     Stop(id: 's2', name: 'المرور', zoneName: 'المحطة ٢', departure: '08:05'),
     Stop(id: 's3', name: 'الطبالين', zoneName: 'المحطة ٣', departure: '08:10'),
     Stop(id: 's4', name: 'كفر الشوبك', zoneName: 'المحطة ٤', departure: '08:20'),
@@ -223,13 +229,14 @@ class DemoBookingRepository implements BookingRepository {
   Future<WeekOrder> submitPayment({
     required String orderId,
     required PaymentMethod method,
-    required String transactionRef,
+    required Uint8List proof,
   }) async {
-    if (transactionRef.trim().length < 4) throw const RepositoryException('transaction_ref_required');
+    if (proof.isEmpty) throw const RepositoryException('proof_required');
     final i = _indexOf(orderId);
     if (_orders[i].status != OrderStatus.pendingPayment) throw const RepositoryException('order_not_awaiting_payment');
     if (!_clock().isBefore(_orders[i].payBy)) throw const RepositoryException('payment_deadline_passed');
-    _transfers[orderId] = (method: method, ref: transactionRef.trim());
+    _transfers[orderId] = method;
+    _proofs[orderId] = proof;
     return _orders[i] = _orders[i].copyWith(status: OrderStatus.paymentSubmitted);
   }
 
@@ -269,7 +276,9 @@ class DemoBookingRepository implements BookingRepository {
           total: o.total,
           status: o.status,
           studentName: _accounts[_orderOwner[o.id]]?.fullName ?? 'طالب',
-          transfer: o.status == OrderStatus.paymentSubmitted ? _transfers[o.id] : null,
+          transfer: o.status == OrderStatus.paymentSubmitted
+              ? (method: _transfers[o.id]!, ref: '', proofPath: o.id)
+              : null,
         ),
   ];
 
@@ -300,6 +309,13 @@ class DemoBookingRepository implements BookingRepository {
     if (_orders[i].status != OrderStatus.paymentSubmitted) throw const RepositoryException('payment_not_pending');
     _orders[i] = _orders[i].copyWith(status: OrderStatus.pendingPayment);
   }
+
+  @override
+  Future<Uint8List> staffProof(String path) async =>
+      _proofs[path] ?? (throw const RepositoryException('proof_not_found'));
+
+  @override
+  Future<void> staffPurgeOldProofs() async {}
 
   StudentProfile _me() => _profile ?? (throw const RepositoryException('not_authenticated'));
 
@@ -350,6 +366,7 @@ class DemoBookingRepository implements BookingRepository {
   @override
   Future<void> staffSavePickupPoints(List<PickupPoint> points) async {
     if (points.isEmpty) throw const RepositoryException('stops_required');
+    if (!points.any((p) => p.isStart)) throw const RepositoryException('start_point_required');
     for (final p in points) {
       if (p.name.trim().length < 2) throw const RepositoryException('stop_name_required');
       if (!RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(p.departure)) throw const RepositoryException('invalid_time');
@@ -361,6 +378,7 @@ class DemoBookingRepository implements BookingRepository {
           name: p.name.trim(),
           zoneName: 'المحطة ${arabicDigits(i + 1)}',
           departure: p.departure,
+          isStart: p.isStart,
         ),
     ];
   }
@@ -387,8 +405,9 @@ class StaffOrder {
   final OrderStatus status;
   final String studentName;
 
-  /// The transfer waiting for a check, when there is one.
-  final ({PaymentMethod method, String ref})? transfer;
+  /// The transfer waiting for a check, when there is one: its screenshot, or
+  /// the code typed before screenshots (older payments).
+  final ({PaymentMethod method, String ref, String? proofPath})? transfer;
 }
 
 /// A complaint or a route request, as staff see it.

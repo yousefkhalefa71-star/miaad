@@ -12,8 +12,8 @@ with r as (
   returning id
 ),
 z as (
-  insert into public.zones (route_id, name, departure_time, sort_order)
-  select r.id, v.name, v.dep::time, v.ord
+  insert into public.zones (route_id, name, departure_time, sort_order, is_start)
+  select r.id, v.name, v.dep::time, v.ord, v.ord = 1
     from r, (values ('المحطة ١', '08:00', 1), ('المحطة ٢', '08:05', 2),
                     ('المحطة ٣', '08:10', 3), ('المحطة ٤', '08:20', 4)) as v(name, dep, ord)
   returning id, name

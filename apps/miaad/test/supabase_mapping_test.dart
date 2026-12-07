@@ -96,14 +96,18 @@ void main() {
       'profiles': {'full_name': 'سارة'},
       'payments': [
         {'method': 'instapay', 'transaction_ref': 'OLD', 'status': 'rejected'},
-        {'method': 'wallet', 'transaction_ref': 'W-1', 'status': 'submitted'},
+        {'method': 'wallet', 'transaction_ref': null, 'proof_path': 'u/o1/1.jpg', 'status': 'submitted'},
       ],
     });
     expect(o.studentName, 'سارة');
     expect(o.status, OrderStatus.paymentSubmitted);
-    expect(o.transfer, (method: PaymentMethod.wallet, ref: 'W-1'));
+    expect(o.transfer, (method: PaymentMethod.wallet, ref: '', proofPath: 'u/o1/1.jpg'));
     final cash = staffOrderFromRow({
-      'id': 'o2', 'reference_code': 'MI-1', 'total_amount': 120, 'status': 'pending_payment', 'payments': [],
+      'id': 'o2',
+      'reference_code': 'MI-1',
+      'total_amount': 120,
+      'status': 'pending_payment',
+      'payments': [],
     });
     expect(cash.transfer, isNull);
   });

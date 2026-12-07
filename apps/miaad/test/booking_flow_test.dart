@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +7,7 @@ import 'package:miaad_app/app.dart';
 import 'package:miaad_app/data/models.dart';
 import 'package:miaad_app/data/providers.dart';
 import 'package:miaad_app/data/repository.dart';
+import 'package:miaad_app/screens/review_pay_screen.dart';
 
 void main() {
   // Wednesday 3 Feb 2027, 12:00 — before Thursday's cutoff, so the
@@ -13,7 +16,11 @@ void main() {
   const student = StudentProfile(fullName: 'طالب تجريبي', phone: '+201012345678', university: 'أكاديمية الشروق');
 
   Widget app(BookingRepository repo) => ProviderScope(
-    overrides: [clockProvider.overrideWithValue(() => now), repositoryProvider.overrideWithValue(repo)],
+    overrides: [
+      clockProvider.overrideWithValue(() => now),
+      repositoryProvider.overrideWithValue(repo),
+      pickProofProvider.overrideWithValue(() async => Uint8List.fromList([1, 2, 3])),
+    ],
     child: const MiaadApp(),
   );
 
@@ -100,14 +107,20 @@ void main() {
 
     // Cash is the default (V1): instructions, no transfer form.
     expect(find.byKey(const Key('cash-instructions')), findsOneWidget);
-    expect(find.byKey(const Key('transaction-ref')), findsNothing);
+    expect(find.byKey(const Key('pick-proof')), findsNothing);
 
     // InstaPay shows where to send the money, then the transfer form.
     await tester.tap(find.byKey(const Key('method-instapay')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('pay-destination')), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const Key('transaction-ref')));
-    await tester.enterText(find.byKey(const Key('transaction-ref')), '123456789');
+    // No screenshot yet: can't send.
+    await tester.ensureVisible(find.byKey(const Key('submit-payment')));
+    expect(tester.widget<FilledButton>(find.byKey(const Key('submit-payment'))).onPressed, isNull);
+    await tester.ensureVisible(find.byKey(const Key('pick-proof')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pick-proof')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('proof-preview')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('submit-payment')));
     await tester.tap(find.byKey(const Key('submit-payment')));
     await tester.pumpAndSettle();

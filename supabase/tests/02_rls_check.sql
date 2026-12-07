@@ -34,6 +34,11 @@ begin
   if n > 0 then raise exception 'ثغرة: الطالب شايف % شكوى لطلاب تانيين', n; end if;
   select count(*) into n from public.route_requests where student_id <> v_me;
   if n > 0 then raise exception 'ثغرة: الطالب شايف طلبات خطوط لطلاب تانيين'; end if;
+  select count(*) into n from storage.objects
+   where bucket_id = 'payment-proofs' and (storage.foldername(name))[1] <> v_me::text;
+  if n > 0 then raise exception 'ثغرة: الطالب شايف % صورة تحويل لطلاب تانيين', n; end if;
+  select count(*) into n from public.day_fleet;
+  if n > 0 then raise exception 'ثغرة: الطالب شايف خطة العربيات'; end if;
   select count(*) into n from public.audit_log;
   if n > 0 then raise exception 'ثغرة: الطالب شايف سجل العمليات'; end if;
 

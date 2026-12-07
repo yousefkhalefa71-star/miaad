@@ -78,6 +78,31 @@ class PricesScreen extends ConsumerWidget {
             'السجل ما بيتعدّلش ولا بيتمسح.',
             style: text.bodySmall,
           ),
+          const SizedBox(height: 32),
+          Row(
+            children: [
+              Expanded(child: Text('أجرة العربيات (مكتب السياحة)', style: text.titleMedium)),
+              OutlinedButton.icon(
+                key: const Key('new-rate'),
+                icon: const Icon(Icons.add),
+                label: const Text('أجرة جديدة'),
+                onPressed: () => showDialog<void>(context: context, builder: (_) => const _NewRateDialog()),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TableCard(
+            columns: const ['العربية', 'الأجرة في اليوم', 'من'],
+            flex: const [1.2, 1, 1.2],
+            rows: [
+              for (final r in [
+                ...ref.watch(vehicleRatesProvider),
+              ]..sort((a, b) => b.effectiveFrom.compareTo(a.effectiveFrom)))
+                [Text(r.name), Text(egp(r.dailyRate)), Text(arabicDayMonth(r.effectiveFrom))],
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text('خطة العربيات والكشف الأسبوعي بيحسبوا بآخر أجرة بدأت.', style: text.bodySmall),
         ],
       ),
     );
@@ -186,6 +211,94 @@ class _NewPriceDialogState extends ConsumerState<_NewPriceDialog> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
         FilledButton(key: const Key('save-price'), onPressed: _save, child: const Text('حفظ')),
+      ],
+    );
+  }
+}
+
+class _NewRateDialog extends ConsumerStatefulWidget {
+  const _NewRateDialog();
+
+  @override
+  ConsumerState<_NewRateDialog> createState() => _NewRateDialogState();
+}
+
+class _NewRateDialogState extends ConsumerState<_NewRateDialog> {
+  VehicleType? _type;
+  String _rate = '';
+  DateTime? _from;
+  String? _error;
+
+  Future<void> _save() async {
+    final rate = num.tryParse(_rate);
+    if (_type == null || rate == null || _from == null) {
+      setState(() => _error = 'اختار العربية واكتب الأجرة وتاريخ البداية.');
+      return;
+    }
+    try {
+      await ref.read(vehicleRatesProvider.notifier).add(type: _type!, dailyRate: rate, effectiveFrom: _from!);
+      if (mounted) Navigator.pop(context);
+    } on RepositoryException catch (e) {
+      setState(() => _error = messageForRpcError(e.code));
+    } on ArgumentError catch (e) {
+      setState(
+        () => _error = '${e.message}' == 'effective_date_in_past'
+            ? 'تاريخ البداية ما ينفعش يكون فات.'
+            : 'الأجرة لازم تكون أكبر من صفر.',
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = ref.watch(clockProvider)();
+    final today = DateTime(now.year, now.month, now.day);
+    final types = ref.watch(vehicleTypesProvider).value ?? const [];
+    return AlertDialog(
+      title: const Text('أجرة جديدة'),
+      content: SizedBox(
+        width: 360,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DropdownButtonFormField<VehicleType>(
+              key: const Key('rate-type'),
+              initialValue: _type,
+              decoration: const InputDecoration(labelText: 'العربية'),
+              items: [
+                for (final v in types)
+                  DropdownMenuItem(value: v, child: Text('${v.name} (${arabicDigits(v.seats)} راكب)')),
+              ],
+              onChanged: (v) => setState(() => _type = v),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('rate'),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+              decoration: const InputDecoration(labelText: 'الأجرة في اليوم (ج)'),
+              onChanged: (v) => _rate = v,
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.event),
+              title: Text(_from == null ? 'تبدأ من…' : 'تبدأ من ${arabicDayMonth(_from!)}'),
+              onTap: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  firstDate: today,
+                  lastDate: today.add(const Duration(days: 365)),
+                  initialDate: today,
+                );
+                if (picked != null) setState(() => _from = picked);
+              },
+            ),
+            if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+        FilledButton(key: const Key('save-rate'), onPressed: _save, child: const Text('حفظ')),
       ],
     );
   }

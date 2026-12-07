@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:miaad_core/miaad_core.dart';
 
@@ -299,7 +301,7 @@ class DayLine {
   final int students;
   final num revenue;
 
-  /// Vehicles per zone summed for the day.
+  /// Vehicles management set for the day, by type.
   final Map<VehicleOption, int> plan;
 
   num get operatorCost => plan.entries.fold<num>(0, (s, e) => s + e.key.dailyRate * e.value);
@@ -355,27 +357,39 @@ class WeeklyReport {
   }
 }
 
+/// Vehicles hired for a day, by type: the morning vehicles bring students back too,
+/// so a type counts the larger of its morning and its return vehicles.
+Map<String, int> vehiclesHired(List<FleetRow> rows) {
+  final morning = <String, int>{};
+  final back = <String, int>{};
+  for (final r in rows) {
+    final m = r.startZoneId != null ? morning : back;
+    m[r.kind] = (m[r.kind] ?? 0) + r.vehicles;
+  }
+  return {
+    for (final k in {...morning.keys, ...back.keys}) k: max(morning[k] ?? 0, back[k] ?? 0),
+  };
+}
+
 /// [collectedByMethod] is the money actually received (confirmed payments);
 /// without it, the active bookings' prices stand in for it (demo).
+/// [options] are the vehicle types with an agreed rate (the only ones the fleet page offers).
 WeeklyReport buildWeeklyReport({
   required DateTime weekStart,
   required List<AdminBooking> bookings,
   required List<Refund> refunds,
-  required FleetPlanner? planner,
-  required List<Zone> zones,
+  required Map<DateTime, List<FleetRow>> fleet,
+  required List<VehicleOption> options,
   Map<PaymentMethod, num>? collectedByMethod,
 }) {
   final days = <DayLine>[];
   final byMethod = <PaymentMethod, num>{};
+  final byKind = {for (final o in options) o.id: o};
   for (final day in operatingDays(weekStart)) {
     final today = bookings.where((b) => b.date == day).toList();
-    final plan = <VehicleOption, int>{};
-    for (final zone in zones) {
-      final n = today.where((b) => b.zone.name == zone.name).length;
-      for (final e in planner?.cheapestFor(n).vehicles.entries ?? const <MapEntry<VehicleOption, int>>[]) {
-        plan[e.key] = (plan[e.key] ?? 0) + e.value;
-      }
-    }
+    final plan = <VehicleOption, int>{
+      for (final e in vehiclesHired(fleet[day] ?? const []).entries) ?byKind[e.key]: e.value,
+    };
     for (final b in today) {
       byMethod[b.method] = (byMethod[b.method] ?? 0) + b.price;
     }
@@ -408,19 +422,25 @@ class LiveWeek {
 }
 
 /// Columns for [zoneFromRow].
-const zoneSelect = 'name, departure_time, sort_order, stops(name, sort_order, is_active)';
+const zoneSelect = 'id, name, departure_time, sort_order, is_start, stops(name, sort_order, is_active)';
 
 Zone zoneFromRow(Row r) {
   final stops = [
     for (final s in (r['stops'] as List? ?? const []).cast<Row>())
       if (s['is_active'] != false) s,
   ]..sort((a, b) => (a['sort_order'] as int).compareTo(b['sort_order'] as int));
-  return Zone(r['name'] as String, shortTime(r['departure_time'] as String), [for (final s in stops) s['name'] as String]);
+  return Zone(
+    r['name'] as String,
+    shortTime(r['departure_time'] as String),
+    [for (final s in stops) s['name'] as String],
+    id: r['id'] as String,
+    isStart: r['is_start'] as bool? ?? false,
+  );
 }
 
 /// Columns for [adminBookingFromRow]: the day, who, where, and how the order was paid.
 const weekBookingSelect =
-    'service_date, price, profiles(full_name, phone), stops(name, zones(name)), return_slots(is_main), '
+    'id, service_date, price, profiles(full_name, phone), stops(name, zones(name)), return_slots(is_main), '
     'orders!inner(status, payments(method, status))';
 
 /// A `public.bookings` row selected with [weekBookingSelect]; its zone is looked up in [zones] by name.
@@ -432,6 +452,7 @@ AdminBooking adminBookingFromRow(Row r, List<Zone> zones) {
   final paid = payments.where((p) => p['status'] == 'confirmed').firstOrNull;
   final phone = student?['phone'] as String?;
   return AdminBooking(
+    id: r['id'] as String,
     studentName: student?['full_name'] as String? ?? 'طالب',
     phone: phone == null ? '' : e164(phone),
     date: parseDate(r['service_date'] as String),
@@ -450,22 +471,16 @@ final liveWeekProvider = FutureProvider<LiveWeek>(
   (ref) => _liveRepo(ref)!.staffWeek(bookableWeek(ref.watch(clockProvider)())),
 );
 
-final _liveVehiclesProvider = FutureProvider((ref) => _liveRepo(ref)!.staffVehicleOptions());
+final liveVehiclesProvider = FutureProvider((ref) => _liveRepo(ref)!.staffVehicleOptions());
 
 /// Vehicle types to plan with: agreed rates from Supabase, or the demo list.
 final vehicleOptionsProvider = Provider<List<VehicleOption>>((ref) {
   if (!ref.watch(isLiveProvider)) return demoVehicleOptions;
   return [
-    for (final v in ref.watch(_liveVehiclesProvider).value ?? const [])
+    for (final v in ref.watch(liveVehiclesProvider).value ?? const [])
       // shortcut: non-owners don't get the rate, so they plan by seats only (rate 1); fine with one vehicle type.
       VehicleOption(id: v.kind, name: v.name, seats: v.seats, dailyRate: v.dailyRate ?? 1),
   ];
-});
-
-/// Null until there is at least one vehicle type with an agreed rate.
-final fleetPlannerProvider = Provider<FleetPlanner?>((ref) {
-  final options = ref.watch(vehicleOptionsProvider);
-  return options.isEmpty ? null : FleetPlanner(options);
 });
 
 /// The route's active zones (pickup points) in boarding order.
@@ -475,17 +490,90 @@ final zonesProvider = Provider<List<Zone>>(
 
 final livePriceRulesProvider = FutureProvider<List<PriceRule>>((ref) => _liveRepo(ref)!.staffPriceRules());
 
+// ---------------------------------------------------------------------------
+// The day's vehicles, set by management (table day_fleet)
+// ---------------------------------------------------------------------------
+
+/// Vehicles of one type: from a start point in the morning, or for a return time.
+typedef FleetRow = ({String? startZoneId, ReturnTime? returnTime, String kind, int vehicles});
+
+final _liveFleetProvider = FutureProvider<Map<DateTime, List<FleetRow>>>(
+  (ref) => _liveRepo(ref)!.staffDayFleet(bookableWeek(ref.watch(clockProvider)())),
+);
+
+/// Day → its vehicles. A day with no rows has no plan yet.
+class DayFleetNotifier extends Notifier<Map<DateTime, List<FleetRow>>> {
+  @override
+  Map<DateTime, List<FleetRow>> build() =>
+      ref.watch(isLiveProvider) ? ref.watch(_liveFleetProvider).value ?? const {} : const {};
+
+  /// Replaces the plan of each day in [days] with [rows].
+  Future<void> save(List<DateTime> days, List<FleetRow> rows) async {
+    final kept = [
+      for (final r in rows)
+        if (r.vehicles > 0) r,
+    ];
+    if (ref.read(isLiveProvider)) {
+      for (final d in days) {
+        await _liveRepo(ref)!.staffSaveDayFleet(d, kept);
+      }
+      ref.invalidate(_liveFleetProvider);
+      return;
+    }
+    state = {...state, for (final d in days) d: kept};
+  }
+}
+
+final dayFleetProvider = NotifierProvider<DayFleetNotifier, Map<DateTime, List<FleetRow>>>(DayFleetNotifier.new);
+
+/// Seats per vehicle type (kind → seats).
+final seatsByKindProvider = Provider<Map<String, int>>(
+  (ref) => {for (final t in ref.watch(vehicleTypesProvider).value ?? const <VehicleType>[]) t.kind: t.seats},
+);
+
+int seatsOf(Iterable<FleetRow> rows, Map<String, int> seatsByKind) =>
+    rows.fold(0, (s, r) => s + r.vehicles * (seatsByKind[r.kind] ?? 0));
+
+/// Morning check: each start point's students ride its own vehicles; the seats
+/// left over take the students of the other points.
+({int seats, int students, int freeForOthers, int others, int short}) morningCheck({
+  required List<FleetRow> rows,
+  required List<Zone> zones,
+  required List<AdminBooking> riders,
+  required Map<String, int> seatsByKind,
+}) {
+  var free = 0;
+  var short = 0;
+  final starts = zones.where((z) => z.isStart).toList();
+  for (final z in starts) {
+    final seats = seatsOf(rows.where((r) => r.startZoneId == z.id), seatsByKind);
+    final own = riders.where((b) => b.zone.name == z.name).length;
+    free += max(0, seats - own);
+    short += max(0, own - seats);
+  }
+  final others = riders.where((b) => !starts.any((z) => z.name == b.zone.name)).length;
+  short += max(0, others - free);
+  return (
+    seats: seatsOf(rows.where((r) => r.startZoneId != null), seatsByKind),
+    students: riders.length,
+    freeForOthers: free,
+    others: others,
+    short: short,
+  );
+}
+
 final weeklyReportProvider = Provider<WeeklyReport>((ref) {
   final weekStart = bookableWeek(ref.watch(clockProvider)());
-  final planner = ref.watch(fleetPlannerProvider);
+  final fleet = ref.watch(dayFleetProvider);
+  final options = ref.watch(vehicleOptionsProvider);
   if (ref.watch(isLiveProvider)) {
     final week = ref.watch(liveWeekProvider).value;
     return buildWeeklyReport(
       weekStart: weekStart,
       bookings: week?.bookings ?? const [],
       refunds: week?.refunds ?? const [],
-      planner: planner,
-      zones: week?.zones ?? const [],
+      fleet: fleet,
+      options: options,
       collectedByMethod: week?.collectedByMethod ?? const {},
     );
   }
@@ -493,7 +581,7 @@ final weeklyReportProvider = Provider<WeeklyReport>((ref) {
     weekStart: weekStart,
     bookings: ref.watch(weekBookingsProvider),
     refunds: ref.watch(refundsProvider),
-    planner: planner,
-    zones: demoZones,
+    fleet: fleet,
+    options: options,
   );
 });

@@ -3,13 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:miaad_core/miaad_core.dart';
 
+import '../../data/repository.dart' show RepositoryException;
 import '../data/admin_data.dart';
 import '../data/money.dart';
+import '../data/staff_session.dart';
 import '../widgets/table_card.dart';
 import '../widgets/day_picker.dart';
 
-/// Paid bookings per day: by zone (morning) and by return time, with the
-/// driver manifest for each zone.
+/// Paid bookings per day against the vehicles management set ("خطة العربيات"):
+/// by pickup point in the morning and by return time, with the driver manifests.
 class BookingsScreen extends ConsumerWidget {
   const BookingsScreen({super.key});
 
@@ -17,11 +19,12 @@ class BookingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final day = ref.watch(selectedDayProvider);
     final bookings = ref.watch(dayBookingsProvider);
+    final week = ref.watch(weekBookingsProvider);
+    final fleet = ref.watch(dayFleetProvider);
+    final seatsByKind = ref.watch(seatsByKindProvider);
+    final zones = ref.watch(zonesProvider);
     final text = Theme.of(context).textTheme;
-    final early = bookings.where((b) => b.returnTime == ReturnTime.early).length;
-    final earlyPlan = earlyReturnPlan(early);
-
-    final report = ref.watch(weeklyReportProvider);
+    final dayRows = fleet[day] ?? const <FleetRow>[];
 
     return Scaffold(
       appBar: AppBar(title: const Text('إدارة الحجوزات')),
@@ -31,36 +34,28 @@ class BookingsScreen extends ConsumerWidget {
           Text('الأسبوع', style: text.titleMedium),
           const SizedBox(height: 8),
           TableCard(
-            columns: const ['اليوم', 'الطلاب', 'الحالة', 'الكراسي', ''],
-            flex: const [1.5, 0.8, 1.4, 0.9, 1.1],
+            columns: const ['اليوم', 'الطلاب', 'الحالة', ''],
+            flex: const [1.5, 0.8, 1.8, 1.1],
             rows: [
-              for (final d in report.days)
+              for (final d in operatingDays(bookableWeek(ref.watch(clockProvider)())))
                 () {
-                  final seats = d.plan.entries.fold(0, (s, e) => s + e.key.seats * e.value);
-                  final free = seats - d.students;
+                  final riders = week.where((b) => b.date == d).toList();
+                  final rows = fleet[d] ?? const <FleetRow>[];
                   return <Widget>[
-                    Text(arabicDayMonth(d.day), style: d.day == day ? text.titleSmall : null),
-                    Text(arabicDigits(d.students)),
+                    Text(arabicDayMonth(d), style: d == day ? text.titleSmall : null),
+                    Text(arabicDigits(riders.length)),
                     Align(
                       alignment: AlignmentDirectional.centerStart,
-                      child: free <= 0
-                          ? const _Pill('ممتلئة', MiaadColors.cancelled, MiaadColors.cancelledBg)
-                          : _Pill(
-                              'متبقي ${switch (free) {
-                                1 => 'مكان واحد',
-                                2 => 'مكانين',
-                                <= 10 => '${arabicDigits(free)} أماكن',
-                                _ => '${arabicDigits(free)} مكان',
-                              }}',
-                              MiaadColors.paid,
-                              MiaadColors.paidBg,
-                            ),
+                      child: _dayStatus(
+                        rows.isEmpty
+                            ? null
+                            : morningCheck(rows: rows, zones: zones, riders: riders, seatsByKind: seatsByKind),
+                      ),
                     ),
-                    Text('${arabicDigits(d.students)} / ${arabicDigits(seats)}'),
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: OutlinedButton(
-                        onPressed: () => ref.read(selectedDayProvider.notifier).select(d.day),
+                        onPressed: () => ref.read(selectedDayProvider.notifier).select(d),
                         style: OutlinedButton.styleFrom(minimumSize: const Size(64, 36)),
                         child: const Text('عرض اليوم'),
                       ),
@@ -69,25 +64,28 @@ class BookingsScreen extends ConsumerWidget {
                 }(),
             ],
           ),
+          const SizedBox(height: 8),
+          Text(
+            'الكراسي جاية من عدد العربيات اللي الإدارة حددته في "خطة العربيات". '
+            'الحجز قبل قفل الخميس مفتوح؛ بعد القفل بيتقبل بس لو فيه كرسي فاضي.',
+            style: text.bodySmall,
+          ),
           const SizedBox(height: 24),
           const DayPicker(),
           const SizedBox(height: 24),
           Text('الذهاب — ${arabicDigits(bookings.length)} طالب', style: text.titleMedium),
           const SizedBox(height: 8),
           TableCard(
-            columns: const ['المنطقة', 'التحرك', 'الطلاب', 'رجوع ٢:٣٠', 'رجوع ٤:٠٠', 'الكشف'],
-            flex: const [1.4, 1, 1, 1, 1, 1.2],
+            columns: const ['المحطة', 'التحرك', 'الطلاب', 'الكشف'],
+            flex: const [2, 1, 1, 1.2],
             rows: [
-              for (final zone in ref.watch(zonesProvider))
+              for (final zone in zones)
                 () {
                   final riders = bookings.where((b) => b.zone.name == zone.name).toList();
-                  final e = riders.where((b) => b.returnTime == ReturnTime.early).length;
                   return <Widget>[
-                    Text(zone.name),
+                    Text('${zone.stops.join('، ')}${zone.isStart ? ' 🚐' : ''}'),
                     Text(arabicDigits(zone.departure)),
                     Text(arabicDigits(riders.length)),
-                    Text(arabicDigits(e)),
-                    Text(arabicDigits(riders.length - e)),
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: TextButton.icon(
@@ -104,32 +102,93 @@ class BookingsScreen extends ConsumerWidget {
                 }(),
             ],
           ),
+          const SizedBox(height: 4),
+          Text('🚐 نقطة بداية: العربيات بتطلع منها، والباقي بيركب في الكراسي الفاضية.', style: text.bodySmall),
           const SizedBox(height: 24),
-          Text('العودة', style: text.titleMedium),
+          Text('الرجوع', style: text.titleMedium),
           const SizedBox(height: 8),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.schedule),
-              title: Text('٢:٣٠ — ${arabicDigits(early)} طالب'),
-              subtitle: Text(
-                earlyPlan.vehicles == 0
-                    ? 'مش مكملين عربية — كلهم يرجعوا ٤:٠٠.'
-                    : '${arabicDigits(earlyPlan.vehicles)} عربية كاملة تتحرك (${arabicDigits(earlyPlan.leaving)} طالب)، '
-                          'و${arabicDigits(earlyPlan.waiting)} يستنوا ٤:٠٠.',
-              ),
+          for (final t in ReturnTime.values.reversed)
+            _ReturnCard(
+              time: t,
+              riders: bookings.where((b) => b.returnTime == t).toList(),
+              seats: dayRows.any((r) => r.returnTime == t)
+                  ? seatsOf(dayRows.where((r) => r.returnTime == t), seatsByKind)
+                  : null,
             ),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.schedule),
-              title: Text('٤:٠٠ — ${arabicDigits(bookings.length - earlyPlan.leaving)} طالب'),
-              subtitle: const Text('الميعاد الأساسي — كل اللي فاضل.'),
-            ),
-          ),
         ],
       ),
     );
+  }
+
+  /// Null check = management hasn't set the day's vehicles yet.
+  static Widget _dayStatus(({int seats, int students, int freeForOthers, int others, int short})? c) {
+    if (c == null) return const _Pill('العربيات لسه متحددتش', MiaadColors.pending, MiaadColors.pendingBg);
+    if (c.short > 0) {
+      return _Pill('ناقص ${arabicDigits(c.short)} كرسي', MiaadColors.cancelled, MiaadColors.cancelledBg);
+    }
+    final free = c.seats - c.students;
+    return _Pill(
+      free == 0 ? 'كاملة (${arabicDigits(c.seats)} كرسي)' : 'فاضي ${arabicDigits(free)} من ${arabicDigits(c.seats)}',
+      MiaadColors.paid,
+      MiaadColors.paidBg,
+    );
+  }
+}
+
+/// Students going back at one time, against that time's seats. Managers move
+/// a student to the other time from here.
+class _ReturnCard extends ConsumerWidget {
+  const _ReturnCard({required this.time, required this.riders, required this.seats});
+  final ReturnTime time;
+  final List<AdminBooking> riders;
+  final int? seats;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final other = time == ReturnTime.main ? ReturnTime.early : ReturnTime.main;
+    final canMove = ref.watch(canProvider(Permission.assignVehiclesAndCaptains));
+    final short = seats == null ? 0 : riders.length - seats!;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ExpansionTile(
+        key: Key('return-${time.name}'),
+        leading: const Icon(Icons.schedule),
+        title: Text('${time.label} — ${arabicDigits(riders.length)} طالب'),
+        subtitle: Text(
+          seats == null
+              ? 'العربيات لسه متحددتش'
+              : short > 0
+              ? 'ناقص ${arabicDigits(short)} كرسي (${arabicDigits(seats!)} كرسي)'
+              : '${arabicDigits(seats!)} كرسي · فاضي ${arabicDigits(-short)}',
+          style: TextStyle(color: short > 0 ? MiaadColors.cancelled : null),
+        ),
+        children: [
+          for (final b in riders)
+            ListTile(
+              dense: true,
+              title: Text(b.studentName),
+              subtitle: Text('${b.stop} · ${displayEgyptianMobile(b.phone)}'),
+              trailing: canMove
+                  ? TextButton(
+                      key: Key('move-${b.id}'),
+                      onPressed: () => _move(context, ref, b, other),
+                      child: Text('انقله لـ ${other.label}'),
+                    )
+                  : null,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _move(BuildContext context, WidgetRef ref, AdminBooking b, ReturnTime to) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(returnMovesProvider.notifier).move(b, to);
+      messenger.showSnackBar(SnackBar(content: Text('${b.studentName} بقى راجع ${to.label}')));
+    } on RepositoryException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(messageForRpcError(e.code))));
+    }
   }
 }
 

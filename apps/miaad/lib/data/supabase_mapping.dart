@@ -38,6 +38,7 @@ Stop stopFromRow(Row r) {
     name: r['name'] as String,
     zoneName: zone['name'] as String,
     departure: shortTime(zone['departure_time'] as String),
+    isStart: zone['is_start'] as bool? ?? false,
   );
 }
 
@@ -98,7 +99,7 @@ const orderSelect =
 /// Staff payments page: the order, who made it, and any transfer to check.
 const staffOrderSelect =
     'id, reference_code, total_amount, status, created_at, '
-    'profiles(full_name), payments(method, transaction_ref, status)';
+    'profiles(full_name), payments(method, transaction_ref, proof_path, status)';
 
 StaffOrder staffOrderFromRow(Row r) {
   final status = OrderStatus.fromWire(r['status'] as String);
@@ -117,6 +118,7 @@ StaffOrder staffOrderFromRow(Row r) {
         : (
             method: PaymentMethod.values.firstWhere((m) => m.wire == submitted.first['method']),
             ref: submitted.first['transaction_ref'] as String? ?? '',
+            proofPath: submitted.first['proof_path'] as String?,
           ),
   );
 }

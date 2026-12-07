@@ -14,7 +14,7 @@ final transfersToReviewProvider = FutureProvider<int>((ref) async {
 });
 
 class _Transfer {
-  _Transfer(this.student, this.code, this.method, this.ref, this.amount, {this.orderId});
+  _Transfer(this.student, this.code, this.method, this.ref, this.amount, {this.orderId, this.proofPath});
 
   /// Set for orders students made in this app (the rest are sample rows).
   final String? orderId;
@@ -22,6 +22,9 @@ class _Transfer {
   final String code;
   final PaymentMethod method;
   final String ref;
+
+  /// The transfer screenshot in storage; null for payments sent before screenshots.
+  final String? proofPath;
   final num amount;
   String? decision;
 }
@@ -75,6 +78,8 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
       ]);
     }
     _load();
+    // Screenshots of finished weeks aren't needed any more; free the space.
+    _repo.staffPurgeOldProofs().ignore();
   }
 
   Future<void> _load() async {
@@ -87,7 +92,18 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
           if (o.status == OrderStatus.pendingPayment) {
             _unpaid.insert(0, _UnpaidOrder(o.referenceCode, o.studentName, o.total, orderId: o.orderId));
           } else if (o.transfer case final t?) {
-            _transfers.insert(0, _Transfer(o.studentName, o.referenceCode, t.method, t.ref, o.total, orderId: o.orderId));
+            _transfers.insert(
+              0,
+              _Transfer(
+                o.studentName,
+                o.referenceCode,
+                t.method,
+                t.ref,
+                o.total,
+                orderId: o.orderId,
+                proofPath: t.proofPath,
+              ),
+            );
           }
         }
         _loading = false;
@@ -158,7 +174,28 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('${egp(r.amount)} — ${r.student}', style: text.titleMedium),
-        Text('${r.code} · ${r.method.label} · رقم العملية ${r.ref}', style: text.bodySmall),
+        Text('${r.code} · ${r.method.label}${r.ref.isEmpty ? '' : ' · رقم العملية ${r.ref}'}', style: text.bodySmall),
+        if (r.proofPath case final path?)
+          TextButton.icon(
+            key: Key('proof-${r.code}'),
+            icon: const Icon(Icons.image_outlined),
+            label: const Text('صورة التحويل'),
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => AlertDialog(
+                title: Text('${r.student} — ${egp(r.amount)}'),
+                content: FutureBuilder(
+                  future: _repo.staffProof(path),
+                  builder: (_, s) => s.hasError
+                      ? Text(messageForRpcError('${s.error}'))
+                      : s.hasData
+                      ? InteractiveViewer(child: Image.memory(s.data!))
+                      : const SizedBox(height: 120, child: Center(child: CircularProgressIndicator())),
+                ),
+                actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('قفل'))],
+              ),
+            ),
+          ),
       ],
     );
     final actions = r.decision != null
@@ -235,8 +272,7 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
                     inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9A-Za-z-]'))],
                     decoration: InputDecoration(
                       labelText: 'كود الحجز',
-                      hintText: 'MI-123456',
-                      hintTextDirection: TextDirection.ltr,
+                      hintText: 'الكود اللي مع الطالب',
                       errorText: _codeError,
                     ),
                     onChanged: (_) => setState(() => _codeError = null),
@@ -277,7 +313,8 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
           Text('تحويلات InstaPay والمحافظ', style: text.titleLarge),
           const SizedBox(height: 4),
           const Text(
-            'طابق الكود ورقم العملية والمبلغ مع تطبيق البنك أو المحفظة قبل التأكيد. صورة الشاشة لوحدها مش كفاية.',
+            'افتح صورة التحويل، ودوّر على نفس المبلغ والوقت في تطبيق البنك أو المحفظة قبل التأكيد. '
+            'الصورة لوحدها ممكن تتزوّر. الصور بتتمسح لوحدها بعد ما الأسبوع يخلص.',
           ),
           const SizedBox(height: 12),
           for (final r in _transfers) _transferCard(r, text),
@@ -296,7 +333,7 @@ class _RejectDialog extends StatefulWidget {
 }
 
 class _RejectDialogState extends State<_RejectDialog> {
-  static const _reasons = ['رقم العملية مش موجود', 'المبلغ ناقص', 'الكود مش مكتوب في التحويل'];
+  static const _reasons = ['التحويل مش موجود في الحساب', 'المبلغ ناقص', 'الصورة مش واضحة'];
   String? _reason;
 
   @override

@@ -2,42 +2,124 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:miaad_core/miaad_core.dart';
 
+import '../../data/repository.dart' show RepositoryException;
 import '../data/admin_data.dart';
 import '../data/money.dart';
+import '../../widgets/ui.dart' show arabicClock;
 import '../data/staff_session.dart';
-import '../widgets/table_card.dart';
 import '../widgets/day_picker.dart';
 
-/// Friday screen (owner): paid students per zone → cheapest vehicles to order.
-class FleetPlanScreen extends ConsumerWidget {
+/// Management sets the day's vehicles: how many leave from each start point
+/// in the morning, and how many take students back at 2:30 and at 4:00.
+/// Those vehicles are what "full" means on the bookings page and for late booking.
+class FleetPlanScreen extends ConsumerStatefulWidget {
   const FleetPlanScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final bookings = ref.watch(dayBookingsProvider);
+  ConsumerState<FleetPlanScreen> createState() => _FleetPlanScreenState();
+}
+
+class _FleetPlanScreenState extends ConsumerState<FleetPlanScreen> {
+  /// Edits not saved yet, for [_day]: "start zone id or return time" + kind → vehicles.
+  Map<(String, String), int>? _draft;
+  DateTime? _day;
+  var _busy = false;
+
+  static String _keyOf(FleetRow r) => r.startZoneId ?? r.returnTime!.name;
+
+  Map<(String, String), int> _fromRows(List<FleetRow> rows) => {for (final r in rows) (_keyOf(r), r.kind): r.vehicles};
+
+  List<FleetRow> _toRows(Map<(String, String), int> m) => [
+    for (final e in m.entries)
+      if (e.value > 0)
+        (
+          startZoneId: ReturnTime.values.any((t) => t.name == e.key.$1) ? null : e.key.$1,
+          returnTime: ReturnTime.values.where((t) => t.name == e.key.$1).firstOrNull,
+          kind: e.key.$2,
+          vehicles: e.value,
+        ),
+  ];
+
+  Future<void> _save(List<DateTime> days) async {
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(dayFleetProvider.notifier).save(days, _toRows(_draft!));
+      messenger.showSnackBar(
+        SnackBar(content: Text(days.length == 1 ? 'اتحفظت ✅' : 'اتحفظت لـ ${arabicDigits(days.length)} أيام ✅')),
+      );
+    } on RepositoryException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(messageForRpcError(e.code))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final day = ref.watch(selectedDayProvider);
-    final price = priceAt(ref.watch(pricesProvider), day)?.pricePerDay ?? 0;
-    final planner = ref.watch(fleetPlannerProvider);
-    if (planner == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('خطة العربيات')),
-        body: const Center(child: Text('مفيش أجرة عربيات متسجلة لسه — المالك يضيفها الأول.')),
+    final saved = ref.watch(dayFleetProvider)[day] ?? const <FleetRow>[];
+    if (_day != day) {
+      _day = day;
+      _draft = _fromRows(saved);
+    }
+    final draft = _draft!;
+    final dirty = !_sameMap(draft, _fromRows(saved));
+    final options = ref.watch(vehicleOptionsProvider);
+    final seatsByKind = ref.watch(seatsByKindProvider);
+    final zones = ref.watch(zonesProvider);
+    final starts = zones.where((z) => z.isStart).toList();
+    final bookings = ref.watch(dayBookingsProvider);
+    final text = Theme.of(context).textTheme;
+    final showCosts = ref.watch(canProvider(Permission.viewFleetCosts));
+    final rows = _toRows(draft);
+    final morning = morningCheck(rows: rows, zones: zones, riders: bookings, seatsByKind: seatsByKind);
+    final cost = vehiclesHired(rows).entries
+        .fold<num>(0, (s, e) => s + e.value * (options.where((o) => o.id == e.key).firstOrNull?.dailyRate ?? 0));
+
+    Widget counter(String key, VehicleOption o) {
+      final n = draft[(key, o.id)] ?? 0;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            key: Key('less-$key-${o.id}'),
+            tooltip: 'أقل',
+            onPressed: n == 0 ? null : () => setState(() => draft[(key, o.id)] = n - 1),
+            icon: const Icon(Icons.remove_circle_outline),
+          ),
+          Text('${arabicDigits(n)} ${o.name}', key: Key('count-$key-${o.id}')),
+          IconButton(
+            key: Key('more-$key-${o.id}'),
+            tooltip: 'أكتر',
+            onPressed: () => setState(() => draft[(key, o.id)] = n + 1),
+            icon: const Icon(Icons.add_circle_outline),
+          ),
+        ],
       );
     }
-    final rows = [
-      for (final zone in ref.watch(zonesProvider))
-        () {
-          final n = bookings.where((b) => b.zone.name == zone.name).length;
-          return (zone, n, planner.cheapestFor(n));
-        }(),
-    ];
-    final students = rows.fold(0, (s, r) => s + r.$2);
-    final cost = rows.fold<num>(0, (s, r) => s + r.$3.cost);
-    final revenue = students * price;
-    final text = Theme.of(context).textTheme;
-    // The operations manager plans vehicles; costs and profit stay with owners.
-    final showCosts = ref.watch(canProvider(Permission.viewFleetCosts));
-    final vehicles = rows.fold(0, (s, r) => s + r.$3.vehicleCount);
+
+    Widget line({required String title, required String subtitle, required String key, bool warn = false}) => Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          runSpacing: 4,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: text.titleSmall),
+                Text(subtitle, style: TextStyle(color: warn ? MiaadColors.cancelled : MiaadColors.muted)),
+              ],
+            ),
+            Column(mainAxisSize: MainAxisSize.min, children: [for (final o in options) counter(key, o)]),
+          ],
+        ),
+      ),
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('خطة العربيات')),
@@ -45,73 +127,88 @@ class FleetPlanScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(24),
         children: [
           const DayPicker(),
-          const SizedBox(height: 24),
-          Wrap(
-            spacing: 16,
-            runSpacing: 16,
-            children: [
-              _Stat('طلاب مدفوعين', arabicDigits(students)),
-              _Stat('عربيات مطلوبة', arabicDigits(vehicles)),
-              if (showCosts) ...[
-                _Stat('تكلفة العربيات', egp(cost)),
-                _Stat('الإيراد', egp(revenue)),
-                _Stat('الربح قبل المصاريف الثابتة', egp(revenue - cost)),
+          const SizedBox(height: 16),
+          if (options.isEmpty)
+            const Text('مفيش أجرة عربيات متسجلة لسه. المالك يضيفها من صفحة الأسعار الأول.')
+          else ...[
+            Text('الصبح', style: text.titleMedium),
+            const SizedBox(height: 8),
+            if (starts.isEmpty) const Text('حدد نقط البداية الأول من صفحة المحطات.'),
+            for (final z in starts)
+              () {
+                final own = bookings.where((b) => b.zone.name == z.name).length;
+                final seats = seatsOf(rows.where((r) => r.startZoneId == z.id), seatsByKind);
+                return line(
+                  key: z.id,
+                  title: '🚐 ${z.stops.join('، ')} (${arabicClock(z.departure)})',
+                  subtitle: '${arabicDigits(own)} طالب من هنا · ${arabicDigits(seats)} كرسي',
+                  warn: own > seats,
+                );
+              }(),
+            Card(
+              color: morning.short > 0 ? MiaadColors.cancelledBg : MiaadColors.paidBg,
+              child: ListTile(
+                key: const Key('morning-summary'),
+                title: Text(
+                  'باقي المحطات: ${arabicDigits(morning.others)} طالب · '
+                  'الكراسي الفاضية ليهم: ${arabicDigits(morning.freeForOthers)}',
+                ),
+                subtitle: Text(
+                  morning.short > 0
+                      ? 'ناقص ${arabicDigits(morning.short)} كرسي، زوّد عربية.'
+                      : 'الصبح مكفّي: ${arabicDigits(morning.students)} طالب على ${arabicDigits(morning.seats)} كرسي.',
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text('الرجوع', style: text.titleMedium),
+            const SizedBox(height: 8),
+            for (final t in ReturnTime.values.reversed)
+              () {
+                final riders = bookings.where((b) => b.returnTime == t).length;
+                final seats = seatsOf(rows.where((r) => r.returnTime == t), seatsByKind);
+                return line(
+                  key: t.name,
+                  title: 'رجوع ${t.label}',
+                  subtitle:
+                      '${arabicDigits(riders)} طالب · ${arabicDigits(seats)} كرسي'
+                      '${riders > seats ? ' · ناقص ${arabicDigits(riders - seats)}' : ''}',
+                  warn: riders > seats,
+                );
+              }(),
+            if (showCosts) ...[
+              const SizedBox(height: 8),
+              Text('أجرة اليوم لمكتب السياحة: ${egp(cost)}', key: const Key('fleet-cost'), style: text.titleSmall),
+              Text('عربية الصبح هي اللي بترجّع، فالعدد = الأكبر بين عربيات الصبح والرجوع.', style: text.bodySmall),
+            ],
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  key: const Key('save-fleet'),
+                  onPressed: dirty && !_busy ? () => _save([day]) : null,
+                  icon: const Icon(Icons.save_outlined),
+                  label: const Text('احفظ اليوم'),
+                ),
+                OutlinedButton.icon(
+                  key: const Key('copy-fleet-week'),
+                  onPressed: _busy ? null : () => _save(operatingDays(bookableWeek(ref.read(clockProvider)()))),
+                  icon: const Icon(Icons.copy_all_outlined),
+                  label: const Text('نفس العربيات لكل أيام الأسبوع'),
+                ),
               ],
-            ],
-          ),
-          const SizedBox(height: 24),
-          TableCard(
-            columns: ['المنطقة', 'الطلاب', 'العربيات المقترحة', 'الكراسي', if (showCosts) 'التكلفة', 'تنبيه'],
-            flex: [1.2, 0.8, 2, 0.8, if (showCosts) 1, 1.6],
-            rows: [
-              for (final (zone, n, plan) in rows)
-                [
-                  Text(zone.name),
-                  Text(arabicDigits(n)),
-                  Text(plan.vehicles.entries.map((e) => '${arabicDigits(e.value)} ${e.key.name}').join(' + ')),
-                  Text(arabicDigits(plan.seats)),
-                  if (showCosts) Text(egp(plan.cost)),
-                  n > 0 && n * price < plan.cost
-                      ? Text(
-                          showCosts ? 'تحت نقطة التعادل — قرار التشغيل' : 'عدد قليل — راجع الدمج',
-                          style: text.bodySmall?.copyWith(color: MiaadColors.cancelled),
-                        )
-                      : const SizedBox.shrink(),
-                ],
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'الاقتراح بيختار أرخص خليط عربيات يكفي طلاب كل منطقة. مدير التشغيل يقدر يغيّره '
-            '(مثلًا لو الأتوبيس مش بيدخل شوارع المنطقة).',
-            style: text.bodySmall,
-          ),
+            ),
+          ],
         ],
       ),
     );
   }
-}
 
-class _Stat extends StatelessWidget {
-  const _Stat(this.label, this.value);
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 220,
-    child: Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 4),
-            Text(value, style: Theme.of(context).textTheme.headlineSmall),
-          ],
-        ),
-      ),
-    ),
-  );
+  static bool _sameMap(Map<(String, String), int> a, Map<(String, String), int> b) {
+    bool sub(Map<(String, String), int> x, Map<(String, String), int> y) =>
+        x.entries.every((e) => e.value == 0 || y[e.key] == e.value);
+    return sub(a, b) && sub(b, a);
+  }
 }

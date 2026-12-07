@@ -29,8 +29,27 @@ select o.* from t_ctx c,
     jsonb_build_object('date', c.week_start + 2, 'stop_id', c.stop, 'return_slot_id', c.slot))) o;
 select status, total_amount, reference_code is not null as has_code from t_order;
 
+-- a code instead of a screenshot is refused
+do $$ begin
+  perform public.submit_payment((select id from t_order), 'instapay', 'TX-12345');
+  raise exception 'BUG: payment without a screenshot';
+exception when others then
+  if sqlerrm like 'BUG%' then raise; end if;
+  raise notice 'ok: proof required (%)', sqlerrm;
+end $$;
+-- the screenshot can't go in someone else's folder
+do $$ begin
+  insert into storage.objects (bucket_id, name) values ('payment-proofs', '22222222-2222-2222-2222-222222222222/x/a.jpg');
+  raise exception 'BUG: uploaded into another folder';
+exception when others then
+  if sqlerrm like 'BUG%' then raise; end if;
+  raise notice 'ok: foreign folder refused (%)', sqlerrm;
+end $$;
+insert into storage.objects (bucket_id, name)
+select 'payment-proofs', '11111111-1111-1111-1111-111111111111/' || id || '/1.jpg' from t_order;
 create temp table t_pay as
-select p.* from t_order o, public.submit_payment(o.id, 'instapay', 'TX-12345') p;
+select p.* from t_order o,
+  public.submit_payment(o.id, 'instapay', '11111111-1111-1111-1111-111111111111/' || o.id || '/1.jpg') p;
 select o.status from public.orders o join t_order t using (id);
 
 -- student must NOT be able to confirm their own payment
@@ -70,11 +89,14 @@ select o.* from t_ctx c, public.create_order(c.route, c.week_start + 7, jsonb_bu
 create temp table t_xfer as
 select o.* from t_ctx c, public.create_order(c.route, c.week_start + 21, jsonb_build_array(
   jsonb_build_object('date', c.week_start + 21, 'stop_id', c.stop, 'return_slot_id', c.slot))) o;
-select status from public.submit_payment((select id from t_xfer), 'wallet', 'W-777');
+insert into storage.objects (bucket_id, name)
+select 'payment-proofs', '11111111-1111-1111-1111-111111111111/' || id || '/1.jpg' from t_xfer;
+select status from public.submit_payment((select id from t_xfer), 'wallet',
+  '11111111-1111-1111-1111-111111111111/' || (select id from t_xfer) || '/1.jpg');
 
 select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false);
 -- What the app's staffOrdersAwaitingPayment select sees through RLS.
-select o.status, pr.full_name, p.method, p.transaction_ref
+select o.status, pr.full_name, p.method, p.proof_path is not null as has_proof
   from public.orders o
   join public.profiles pr on pr.id = o.student_id
   left join public.payments p on p.order_id = o.id and p.status = 'submitted'
@@ -170,7 +192,7 @@ end $$;
 insert into auth.users (id, email) values ('99999999-9999-9999-9999-999999999999', '201299990000@phone.miaad.app');
 insert into public.staff (user_id, role, display_name) values ('99999999-9999-9999-9999-999999999999', 'assistant', 'مساعد');
 create temp table t_points as
-select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'departure', to_char(z.departure_time, 'HH24:MI'))
+select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'departure', to_char(z.departure_time, 'HH24:MI'), 'is_start', z.is_start)
                  order by z.sort_order) as pts
   from public.stops s join public.zones z on z.id = s.zone_id where s.is_active and z.is_active;
 grant select on t_points to authenticated;
@@ -185,7 +207,7 @@ exception when others then
 end $$;
 select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);  -- owner
 do $$ begin  -- dropping every point the student booked on is refused
-  perform public.save_pickup_points('[{"id": null, "name": "نقطة جديدة", "departure": "07:30"}]');
+  perform public.save_pickup_points('[{"id": null, "name": "نقطة جديدة", "departure": "07:30", "is_start": true}]');
   raise exception 'BUG: removed a booked stop';
 exception when others then
   if sqlerrm like 'BUG%' then raise; end if;
@@ -239,5 +261,92 @@ select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111
 do $$ begin
   if exists (select 1 from public.fleet_vehicle_options()) then raise exception 'BUG: student saw fleet options'; end if;
   raise notice 'ok: fleet options';
+end $$;
+reset role;
+
+-- ===== management sets the day's vehicles; a late booking needs a free seat =====
+create temp table t_fleet as
+select c.week_start + 2 as day,
+       (select id from public.zones where is_start and is_active limit 1) as start_zone,
+       (select id from public.zones where not is_start and is_active limit 1) as middle_zone,
+       c.slot, (select id from public.return_slots where not is_main) as early
+  from t_ctx c;
+grant select on t_fleet to authenticated;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '99999999-9999-9999-9999-999999999999', false);  -- assistant
+do $$ begin
+  perform public.save_day_fleet((select day from t_fleet), '[]');
+  raise exception 'BUG: assistant saved a plan';
+exception when others then
+  if sqlerrm like 'BUG%' then raise; end if;
+  raise notice 'ok: assistant can''t plan (%)', sqlerrm;
+end $$;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);  -- owner
+do $$ begin
+  perform public.save_day_fleet((select day from t_fleet), jsonb_build_array(
+    jsonb_build_object('start_zone_id', (select middle_zone from t_fleet), 'kind', 'microbus', 'vehicles', 1)));
+  raise exception 'BUG: vehicles from a middle point';
+exception when others then
+  if sqlerrm like 'BUG%' then raise; end if;
+  raise notice 'ok: start points only (%)', sqlerrm;
+end $$;
+select public.save_day_fleet((select day from t_fleet), jsonb_build_array(
+  jsonb_build_object('start_zone_id', (select start_zone from t_fleet), 'kind', 'microbus', 'vehicles', 1),
+  jsonb_build_object('return_slot_id', (select slot from t_fleet), 'kind', 'microbus', 'vehicles', 1)));
+-- saving again replaces the day's plan
+select public.save_day_fleet((select day from t_fleet), jsonb_build_array(
+  jsonb_build_object('start_zone_id', (select start_zone from t_fleet), 'kind', 'microbus', 'vehicles', 1),
+  jsonb_build_object('return_slot_id', (select slot from t_fleet), 'kind', 'microbus', 'vehicles', 1)));
+reset role;
+do $$ declare d date := (select day from t_fleet); begin
+  if (select count(*) from public.day_fleet) <> 2 then raise exception 'BUG: plan not replaced'; end if;
+  perform private.assert_seat_available((select route from t_ctx), d, (select slot from t_fleet));  -- 1 booked of 14
+  perform private.assert_seat_available((select route from t_ctx), d + 1, (select slot from t_fleet));  -- no plan: open
+  update public.vehicle_types set default_seats = 1 where kind = 'microbus';  -- now the one booking fills it
+  begin
+    perform private.assert_seat_available((select route from t_ctx), d, (select early from t_fleet));
+    raise exception 'BUG: full morning accepted';
+  exception when others then
+    if sqlerrm <> 'no_seats_left' then raise; end if;
+  end;
+  update public.vehicle_types set default_seats = 14 where kind = 'microbus';
+  raise notice 'ok: seats come from the plan';
+end $$;
+
+-- ===== only management moves a student between return times =====
+set role authenticated;
+select set_config('request.jwt.claim.sub', '99999999-9999-9999-9999-999999999999', false);  -- assistant
+do $$ begin
+  perform public.staff_set_return_slot((select id from public.bookings where service_date = (select day from t_fleet)),
+                                       (select early from t_fleet));
+  raise exception 'BUG: assistant moved a student';
+exception when others then
+  if sqlerrm like 'BUG%' then raise; end if;
+  raise notice 'ok: assistant can''t move (%)', sqlerrm;
+end $$;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+select public.staff_set_return_slot((select id from public.bookings where service_date = (select day from t_fleet)),
+                                    (select early from t_fleet));
+reset role;
+do $$ begin
+  if (select return_slot_id from public.bookings where service_date = (select day from t_fleet)) <> (select early from t_fleet)
+    then raise exception 'BUG: slot not changed'; end if;
+  if not exists (select 1 from public.audit_log where table_name = 'bookings') then raise exception 'BUG: move not audited'; end if;
+  raise notice 'ok: return time moved';
+end $$;
+
+-- ===== old screenshots are forgotten once their file is removed =====
+update public.orders set week_start = week_start - 70 where id = (select id from t_order);  -- pretend that week is over
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$ begin
+  if exists (select 1 from public.old_payment_proofs()) then raise exception 'BUG: student listed proofs'; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false);
+do $$ declare paths text[] := array(select public.old_payment_proofs()); begin
+  if cardinality(paths) <> 1 then raise exception 'BUG: expected one old proof, got %', paths; end if;
+  delete from storage.objects where name = any (paths);  -- the app does this through the Storage API
+  if public.clear_purged_proofs() <> 1 then raise exception 'BUG: path not cleared'; end if;
+  raise notice 'ok: old proofs purged';
 end $$;
 reset role;

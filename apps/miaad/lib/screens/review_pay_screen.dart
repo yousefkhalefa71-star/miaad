@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:miaad_core/miaad_core.dart';
 
@@ -10,6 +11,13 @@ import '../data/providers.dart';
 import '../widgets/cancel_day.dart';
 import '../widgets/order_card.dart';
 import '../widgets/ui.dart';
+
+/// Opens the gallery for the transfer screenshot, shrunk so uploads stay small. Tests override it.
+final pickProofProvider = Provider<Future<Uint8List?> Function()>(
+  (ref) =>
+      () async =>
+          (await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1400, imageQuality: 70))?.readAsBytes(),
+);
 
 /// The week's booking: days, total, payment by transfer, cancelling days.
 class ReviewPayScreen extends ConsumerStatefulWidget {
@@ -21,15 +29,9 @@ class ReviewPayScreen extends ConsumerStatefulWidget {
 }
 
 class _ReviewPayScreenState extends ConsumerState<ReviewPayScreen> {
-  final _ref = TextEditingController();
+  Uint8List? _proof;
   var _method = PaymentMethod.cash;
   var _sending = false;
-
-  @override
-  void dispose() {
-    _ref.dispose();
-    super.dispose();
-  }
 
   String _slotLabel(String id) {
     final slot = ref.read(returnSlotsProvider).value?.where((s) => s.id == id).firstOrNull;
@@ -168,7 +170,7 @@ class _ReviewPayScreenState extends ConsumerState<ReviewPayScreen> {
               icon: Icons.hourglass_top,
               color: MiaadColors.pending,
               background: MiaadColors.pendingBg,
-              text: 'وصلنا رقم العملية. هنأكد الدفع ونبعتلك رسالة واتساب.',
+              text: 'وصلتنا صورة التحويل. هنراجعها ونأكد الدفع ونبعتلك رسالة واتساب.',
             ),
           if (order.status == OrderStatus.paid)
             const NoticeBanner(
@@ -252,26 +254,44 @@ class _ReviewPayScreenState extends ConsumerState<ReviewPayScreen> {
         ),
         if (_method != PaymentMethod.cash) ...[
           const SizedBox(height: 12),
-          TextField(
-            key: const Key('transaction-ref'),
-            controller: _ref,
-            decoration: const InputDecoration(labelText: 'رقم العملية بعد التحويل'),
+          if (_proof case final img?)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.memory(
+                img,
+                key: const Key('proof-preview'),
+                height: 220,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const Icon(Icons.image_outlined, size: 48),
+              ),
+            ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const Key('pick-proof'),
+            icon: const Icon(Icons.add_photo_alternate_outlined),
+            label: Text(_proof == null ? 'ارفع صورة التحويل (سكرين شوت)' : 'غيّر الصورة'),
+            onPressed: _sending ? null : _pick,
           ),
           const SizedBox(height: 16),
           FilledButton(
             key: const Key('submit-payment'),
-            onPressed: _sending ? null : () => _submit(order),
-            child: const Text('حوّلت — ابعت رقم العملية'),
+            onPressed: _sending || _proof == null ? null : () => _submit(order),
+            child: const Text('حوّلت — ابعت الصورة'),
           ),
         ],
       ],
     ),
   );
 
+  Future<void> _pick() async {
+    final img = await ref.read(pickProofProvider)();
+    if (img != null && mounted) setState(() => _proof = img);
+  }
+
   Future<void> _submit(WeekOrder order) async {
     setState(() => _sending = true);
     try {
-      await ref.read(ordersProvider.notifier).pay(orderId: order.id, method: _method, transactionRef: _ref.text);
+      await ref.read(ordersProvider.notifier).pay(orderId: order.id, method: _method, proof: _proof!);
       if (mounted) context.go('/done/${order.id}');
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(messageForRpcError('$e'))));

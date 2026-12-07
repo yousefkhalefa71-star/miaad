@@ -3,9 +3,9 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:miaad_core/miaad_core.dart';
 
-import '../../data/providers.dart' show clockProvider, repositoryProvider;
+import '../../data/providers.dart' show clockProvider, repositoryProvider, returnSlotsProvider;
 import '../../data/supabase_repository.dart';
-import 'money.dart' show isLiveProvider, liveWeekProvider, livePriceRulesProvider;
+import 'money.dart' show isLiveProvider, liveWeekProvider, livePriceRulesProvider, liveVehiclesProvider;
 
 /// Admin data: read from Supabase when it is connected, generated demo data otherwise.
 
@@ -54,7 +54,12 @@ class PricesNotifier extends Notifier<List<PriceRule>> {
   /// Adds a rule. Effective date can't be in the past: changing the past would
   /// rewrite prices students already agreed to.
   /// Checks run before anything is saved, so they throw right away; the Supabase save is awaited.
-  Future<void> add({required num pricePerDay, required num lateSurcharge, required DateTime effectiveFrom, String note = ''}) {
+  Future<void> add({
+    required num pricePerDay,
+    required num lateSurcharge,
+    required DateTime effectiveFrom,
+    String note = '',
+  }) {
     final now = ref.read(clockProvider)();
     final today = DateTime(now.year, now.month, now.day);
     if (pricePerDay <= 0) throw ArgumentError('price_must_be_positive');
@@ -63,7 +68,12 @@ class PricesNotifier extends Notifier<List<PriceRule>> {
     if (ref.read(isLiveProvider)) {
       final repo = ref.read(repositoryProvider) as SupabaseBookingRepository;
       return repo
-          .staffAddPriceRule(pricePerDay: pricePerDay, lateSurcharge: lateSurcharge, effectiveFrom: effectiveFrom, note: note)
+          .staffAddPriceRule(
+            pricePerDay: pricePerDay,
+            lateSurcharge: lateSurcharge,
+            effectiveFrom: effectiveFrom,
+            note: note,
+          )
           .then((_) => ref.invalidate(livePriceRulesProvider));
     }
     state = [
@@ -83,6 +93,58 @@ class PricesNotifier extends Notifier<List<PriceRule>> {
 
 final pricesProvider = NotifierProvider<PricesNotifier, List<PriceRule>>(PricesNotifier.new);
 
+/// What the operator charges per vehicle per day, by type. Insert-only history (owner only).
+typedef VehicleRate = ({String kind, String name, num dailyRate, DateTime effectiveFrom});
+
+/// Vehicle types the operator can send (kind, name, seats).
+typedef VehicleType = ({String kind, String name, int seats});
+
+const demoVehicleTypes = <VehicleType>[
+  (kind: 'microbus', name: 'ميكروباص', seats: 14),
+  (kind: 'high_roof', name: 'سقف عالي', seats: 14),
+  (kind: 'bus', name: 'أتوبيس', seats: 28),
+];
+
+final vehicleTypesProvider = FutureProvider<List<VehicleType>>(
+  (ref) async => ref.watch(isLiveProvider)
+      ? (ref.read(repositoryProvider) as SupabaseBookingRepository).staffVehicleTypes()
+      : demoVehicleTypes,
+);
+
+final _liveVehicleRatesProvider = FutureProvider<List<VehicleRate>>(
+  (ref) => (ref.read(repositoryProvider) as SupabaseBookingRepository).staffVehicleRates(),
+);
+
+class VehicleRatesNotifier extends Notifier<List<VehicleRate>> {
+  @override
+  List<VehicleRate> build() {
+    if (ref.watch(isLiveProvider)) return ref.watch(_liveVehicleRatesProvider).value ?? const [];
+    final now = ref.read(clockProvider)();
+    return [(kind: 'microbus', name: 'ميكروباص', dailyRate: 1300, effectiveFrom: DateTime(now.year, now.month, 1))];
+  }
+
+  /// Same rules as prices: positive, and never back-dated.
+  Future<void> add({required VehicleType type, required num dailyRate, required DateTime effectiveFrom}) async {
+    final now = ref.read(clockProvider)();
+    if (dailyRate <= 0) throw ArgumentError('price_must_be_positive');
+    if (effectiveFrom.isBefore(DateTime(now.year, now.month, now.day))) throw ArgumentError('effective_date_in_past');
+    if (ref.read(isLiveProvider)) {
+      await (ref.read(repositoryProvider) as SupabaseBookingRepository).staffAddVehicleRate(
+        kind: type.kind,
+        dailyRate: dailyRate,
+        effectiveFrom: effectiveFrom,
+      );
+      ref
+        ..invalidate(_liveVehicleRatesProvider)
+        ..invalidate(liveVehiclesProvider);
+      return;
+    }
+    state = [...state, (kind: type.kind, name: type.name, dailyRate: dailyRate, effectiveFrom: effectiveFrom)];
+  }
+}
+
+final vehicleRatesProvider = NotifierProvider<VehicleRatesNotifier, List<VehicleRate>>(VehicleRatesNotifier.new);
+
 /// The rule in force at [at]: newest effectiveFrom that is not after [at].
 PriceRule? priceAt(List<PriceRule> rules, DateTime at) {
   PriceRule? best;
@@ -98,17 +160,21 @@ PriceRule? priceAt(List<PriceRule> rules, DateTime at) {
 // ---------------------------------------------------------------------------
 
 class Zone {
-  const Zone(this.name, this.departure, this.stops);
+  const Zone(this.name, this.departure, this.stops, {this.id = '', this.isStart = false});
+  final String id;
   final String name;
   final String departure;
   final List<String> stops;
+
+  /// Vehicles leave from here (e.g. Shibin); later points fill their free seats.
+  final bool isStart;
 }
 
 const demoZones = [
-  Zone('المحطة ١', '08:00', ['شبين القناطر — بجوار المحكمة']),
-  Zone('المحطة ٢', '08:05', ['المرور']),
-  Zone('المحطة ٣', '08:10', ['الطبالين']),
-  Zone('المحطة ٤', '08:20', ['كفر الشوبك']),
+  Zone('المحطة ١', '08:00', ['شبين القناطر — بجوار المحكمة'], id: 'z1', isStart: true),
+  Zone('المحطة ٢', '08:05', ['المرور'], id: 'z2'),
+  Zone('المحطة ٣', '08:10', ['الطبالين'], id: 'z3'),
+  Zone('المحطة ٤', '08:20', ['كفر الشوبك'], id: 'z4'),
 ];
 
 enum ReturnTime {
@@ -121,6 +187,7 @@ enum ReturnTime {
 
 class AdminBooking {
   const AdminBooking({
+    this.id = '',
     required this.studentName,
     required this.phone,
     required this.date,
@@ -131,6 +198,8 @@ class AdminBooking {
     this.price = 110,
   });
 
+  /// The day's booking id (what management moves between return times).
+  final String id;
   final String studentName;
   final String phone;
   final DateTime date;
@@ -141,6 +210,18 @@ class AdminBooking {
 
   /// Price snapshot taken when the booking was made.
   final num price;
+
+  AdminBooking withReturn(ReturnTime t) => AdminBooking(
+    id: id,
+    studentName: studentName,
+    phone: phone,
+    date: date,
+    zone: zone,
+    stop: stop,
+    returnTime: t,
+    method: method,
+    price: price,
+  );
 }
 
 const _firstNames = ['أحمد', 'محمد', 'مريم', 'يوسف', 'سارة', 'عمر', 'نور', 'خالد', 'هبة', 'مصطفى', 'آية', 'كريم'];
@@ -153,20 +234,24 @@ final weekBookingsProvider = Provider<List<AdminBooking>>((ref) {
   final random = Random(42);
   const baseByZone = [44, 29, 8, 61];
   final bookings = <AdminBooking>[];
+  final moves = ref.watch(returnMovesProvider);
   for (final day in operatingDays(week)) {
     for (var z = 0; z < demoZones.length; z++) {
       final zone = demoZones[z];
       final n = max(0, baseByZone[z] + random.nextInt(9) - 4);
       for (var i = 0; i < n; i++) {
+        final id = 'b${bookings.length}';
+        final early = random.nextInt(10) < 3;
         bookings.add(
           AdminBooking(
+            id: id,
             studentName:
                 '${_firstNames[random.nextInt(_firstNames.length)]} ${_lastNames[random.nextInt(_lastNames.length)]}',
             phone: '+2010${(10000000 + random.nextInt(89999999))}',
             date: day,
             zone: zone,
             stop: zone.stops[random.nextInt(zone.stops.length)],
-            returnTime: random.nextInt(10) < 3 ? ReturnTime.early : ReturnTime.main,
+            returnTime: moves[id] ?? (early ? ReturnTime.early : ReturnTime.main),
             method: switch (random.nextInt(10)) {
               < 5 => PaymentMethod.instapay,
               < 8 => PaymentMethod.wallet,
@@ -195,16 +280,27 @@ final dayBookingsProvider = Provider<List<AdminBooking>>((ref) {
 });
 
 /// The agreed vehicle (demo; the live list comes from Supabase).
-const demoVehicleOptions = [
-  VehicleOption(id: 'microbus', name: 'ميكروباص', seats: 14, dailyRate: 1300),
-];
+const demoVehicleOptions = [VehicleOption(id: 'microbus', name: 'ميكروباص', seats: 14, dailyRate: 1300)];
 
-/// The 2:30 return runs only with full vehicles: whole microbuses leave,
-/// the rest wait for 4:00.
-({int vehicles, int leaving, int waiting}) earlyReturnPlan(int earlyStudents, {int seats = 14}) {
-  final vehicles = earlyStudents ~/ seats;
-  return (vehicles: vehicles, leaving: vehicles * seats, waiting: earlyStudents - vehicles * seats);
+/// Management moves a student between return times (2:30 ↔ 4:00).
+/// With Supabase it's an RPC; the demo keeps the moves here.
+class ReturnMovesNotifier extends Notifier<Map<String, ReturnTime>> {
+  @override
+  Map<String, ReturnTime> build() => const {};
+
+  Future<void> move(AdminBooking b, ReturnTime to) async {
+    if (!ref.read(isLiveProvider)) {
+      state = {...state, b.id: to};
+      return;
+    }
+    final slots = await ref.read(returnSlotsProvider.future);
+    final slot = slots.firstWhere((s) => s.isMain == (to == ReturnTime.main));
+    await (ref.read(repositoryProvider) as SupabaseBookingRepository).staffSetReturnSlot(b.id, slot.id);
+    ref.invalidate(liveWeekProvider);
+  }
 }
+
+final returnMovesProvider = NotifierProvider<ReturnMovesNotifier, Map<String, ReturnTime>>(ReturnMovesNotifier.new);
 
 /// Plain-text manifest a staff member pastes into WhatsApp for the driver.
 String manifestText({required Zone zone, required DateTime day, required List<AdminBooking> riders}) {
