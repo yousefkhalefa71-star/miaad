@@ -83,7 +83,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('stop-picker')));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('الموقف الرئيسي').last);
+    await tester.tap(find.textContaining('بجوار المحكمة').last);
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('day-${DateTime.saturday}')));

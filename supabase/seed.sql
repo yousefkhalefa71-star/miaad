@@ -1,5 +1,5 @@
 -- Development seed only. Numbers are the working figures from docs/business-model.md;
--- zone names, stops and departure times are placeholders until operations fills them in.
+-- Pickup points and times are the real ones (same as migration 20261209000000_pickup_stops.sql).
 
 insert into public.vehicle_types (kind, name, default_seats) values
   ('microbus',  'ميكروباص',  14),
@@ -14,13 +14,15 @@ with r as (
 z as (
   insert into public.zones (route_id, name, departure_time, sort_order)
   select r.id, v.name, v.dep::time, v.ord
-    from r, (values ('منطقة ١', '06:45', 1), ('منطقة ٢', '06:50', 2), ('منطقة ٣', '07:00', 3)) as v(name, dep, ord)
+    from r, (values ('المحطة ١', '08:00', 1), ('المحطة ٢', '08:05', 2),
+                    ('المحطة ٣', '08:10', 3), ('المحطة ٤', '08:20', 4)) as v(name, dep, ord)
   returning id, name
 ),
 s as (
   insert into public.stops (zone_id, name, sort_order)
-  select z.id, z.name || ' — نقطة ' || n, n
-    from z, generate_series(1, 3) as n
+  select z.id, v.stop, 1
+    from z join (values ('المحطة ١', 'شبين القناطر — بجوار المحكمة'), ('المحطة ٢', 'المرور'),
+                        ('المحطة ٣', 'الطبالين'), ('المحطة ٤', 'كفر الشوبك')) as v(zone, stop) on v.zone = z.name
   returning id
 ),
 rs as (

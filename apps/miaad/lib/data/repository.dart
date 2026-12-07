@@ -102,10 +102,10 @@ class DemoBookingRepository implements BookingRepository {
   StudentProfile? _profile;
 
   static const _stops = [
-    Stop(id: 's1', name: 'الموقف الرئيسي', zoneName: 'منطقة ١', departure: '06:45'),
-    Stop(id: 's2', name: 'المدرسة الثانوية', zoneName: 'منطقة ١', departure: '06:45'),
-    Stop(id: 's3', name: 'المزلقان', zoneName: 'منطقة ٢', departure: '06:50'),
-    Stop(id: 's4', name: 'الكوبري', zoneName: 'منطقة ٣', departure: '07:00'),
+    Stop(id: 's1', name: 'شبين القناطر — بجوار المحكمة', zoneName: 'المحطة ١', departure: '08:00'),
+    Stop(id: 's2', name: 'المرور', zoneName: 'المحطة ٢', departure: '08:05'),
+    Stop(id: 's3', name: 'الطبالين', zoneName: 'المحطة ٣', departure: '08:10'),
+    Stop(id: 's4', name: 'كفر الشوبك', zoneName: 'المحطة ٤', departure: '08:20'),
   ];
 
   static const _slots = [
