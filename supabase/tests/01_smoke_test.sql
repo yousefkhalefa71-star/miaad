@@ -165,3 +165,50 @@ do $$ begin
     raise exception 'BUG: route request kept'; end if;
   raise notice 'ok: account deletion';
 end $$;
+
+-- ===== managers edit pickup points =====
+insert into auth.users (id, email) values ('99999999-9999-9999-9999-999999999999', '201299990000@phone.miaad.app');
+insert into public.staff (user_id, role, display_name) values ('99999999-9999-9999-9999-999999999999', 'assistant', 'مساعد');
+create temp table t_points as
+select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'departure', to_char(z.departure_time, 'HH24:MI'))
+                 order by z.sort_order) as pts
+  from public.stops s join public.zones z on z.id = s.zone_id where s.is_active and z.is_active;
+grant select on t_points to authenticated;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '99999999-9999-9999-9999-999999999999', false);  -- assistant
+do $$ begin
+  perform public.save_pickup_points((select pts from t_points));
+  raise exception 'BUG: assistant edited stops';
+exception when others then
+  if sqlerrm like 'BUG%' then raise; end if;
+  raise notice 'ok: assistant refused (%)', sqlerrm;
+end $$;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);  -- owner
+do $$ begin  -- dropping every point the student booked on is refused
+  perform public.save_pickup_points('[{"id": null, "name": "نقطة جديدة", "departure": "07:30"}]');
+  raise exception 'BUG: removed a booked stop';
+exception when others then
+  if sqlerrm like 'BUG%' then raise; end if;
+  raise notice 'ok: booked stop kept (%)', sqlerrm;
+end $$;
+do $$ begin
+  perform public.save_pickup_points(jsonb_set((select pts from t_points), '{0,departure}', '"25:00"'));
+  raise exception 'BUG: bad time accepted';
+exception when others then
+  if sqlerrm like 'BUG%' then raise; end if;
+  raise notice 'ok: bad time refused (%)', sqlerrm;
+end $$;
+-- move the first point to the end at 08:30 and add one in front
+select public.save_pickup_points(
+  jsonb_build_array(jsonb_build_object('id', null, 'name', 'قليوب', 'departure', '07:50'))
+  || ((select pts from t_points) - 0)
+  || jsonb_set((select pts from t_points) -> 0, '{departure}', '"08:30"'));
+reset role;
+do $$ begin
+  if (select string_agg(z.name || ' ' || to_char(z.departure_time, 'HH24:MI') || ' ' || s.name, ' | ' order by z.sort_order)
+        from public.zones z join public.stops s on s.zone_id = z.id where z.is_active and s.is_active)
+     <> 'المحطة ١ 07:50 قليوب | المحطة ٢ 08:05 المرور | المحطة ٣ 08:10 الطبالين | المحطة ٤ 08:20 كفر الشوبك | المحطة ٥ 08:30 شبين القناطر — بجوار المحكمة'
+  then raise exception 'BUG: points not saved in order'; end if;
+  if not exists (select 1 from public.audit_log where table_name = 'zones') then raise exception 'BUG: no audit'; end if;
+  raise notice 'ok: pickup points saved';
+end $$;

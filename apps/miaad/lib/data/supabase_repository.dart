@@ -288,6 +288,16 @@ class SupabaseBookingRepository implements BookingRepository {
         .eq('id', id),
   );
 
+  @override
+  Future<void> staffSavePickupPoints(List<PickupPoint> points) => _guard(
+    () => _db.rpc<dynamic>(
+      'save_pickup_points',
+      params: {
+        'p_points': [for (final p in points) {'id': p.id, 'name': p.name.trim(), 'departure': p.departure}],
+      },
+    ),
+  );
+
   // -------------------------------------------------------------------------
   // Refunds and the weekly report (admin pages; not part of BookingRepository
   // because the demo keeps these in the admin providers).

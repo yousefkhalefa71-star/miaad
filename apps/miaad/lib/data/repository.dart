@@ -71,7 +71,13 @@ abstract interface class BookingRepository {
   /// Staff: complaints and route requests, newest first.
   Future<List<StudentMessage>> staffMessages();
   Future<void> staffCloseComplaint(String id, String resolution);
+
+  /// Managers: [points] become the pickup points, in this order; a null id adds one.
+  /// Each point is its own zone, named by position ("المحطة ١" …).
+  Future<void> staffSavePickupPoints(List<PickupPoint> points);
 }
+
+typedef PickupPoint = ({String? id, String name, String departure});
 
 /// Thrown with the same codes the database raises, so the UI handles both alike.
 class RepositoryException implements Exception {
@@ -101,7 +107,7 @@ class DemoBookingRepository implements BookingRepository {
   String? _login;
   StudentProfile? _profile;
 
-  static const _stops = [
+  var _stops = const [
     Stop(id: 's1', name: 'شبين القناطر — بجوار المحكمة', zoneName: 'المحطة ١', departure: '08:00'),
     Stop(id: 's2', name: 'المرور', zoneName: 'المحطة ٢', departure: '08:05'),
     Stop(id: 's3', name: 'الطبالين', zoneName: 'المحطة ٣', departure: '08:10'),
@@ -173,7 +179,7 @@ class DemoBookingRepository implements BookingRepository {
   }
 
   @override
-  Future<List<Stop>> stops() async => _stops;
+  Future<List<Stop>> stops() async => List.unmodifiable(_stops);
 
   @override
   Future<List<ReturnSlot>> returnSlots() async => _slots;
@@ -339,6 +345,24 @@ class DemoBookingRepository implements BookingRepository {
   Future<void> staffCloseComplaint(String id, String resolution) async {
     final i = _messages.indexWhere((m) => m.id == id);
     _messages[i] = _messages[i].close(resolution.trim());
+  }
+
+  @override
+  Future<void> staffSavePickupPoints(List<PickupPoint> points) async {
+    if (points.isEmpty) throw const RepositoryException('stops_required');
+    for (final p in points) {
+      if (p.name.trim().length < 2) throw const RepositoryException('stop_name_required');
+      if (!RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(p.departure)) throw const RepositoryException('invalid_time');
+    }
+    _stops = [
+      for (final (i, p) in points.indexed)
+        Stop(
+          id: p.id ?? 's${_random.nextInt(1 << 30)}',
+          name: p.name.trim(),
+          zoneName: 'المحطة ${arabicDigits(i + 1)}',
+          departure: p.departure,
+        ),
+    ];
   }
 
   /// Tests only.
