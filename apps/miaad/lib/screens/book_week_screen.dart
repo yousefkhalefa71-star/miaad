@@ -273,9 +273,17 @@ class _DayColumn extends StatelessWidget {
               height: 26,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: selected ? MiaadColors.info : booked ? MiaadColors.paidBg : Colors.transparent,
+                color: selected
+                    ? MiaadColors.info
+                    : booked
+                    ? MiaadColors.paidBg
+                    : Colors.transparent,
                 border: Border.all(
-                  color: selected ? MiaadColors.info : booked ? MiaadColors.paid : MiaadColors.border,
+                  color: selected
+                      ? MiaadColors.info
+                      : booked
+                      ? MiaadColors.paid
+                      : MiaadColors.border,
                   width: 2,
                 ),
               ),
@@ -288,7 +296,10 @@ class _DayColumn extends StatelessWidget {
             if (booked)
               const Padding(
                 padding: EdgeInsets.only(top: 4),
-                child: Text('محجوز', style: TextStyle(fontSize: 11, color: MiaadColors.paid, fontWeight: FontWeight.w700)),
+                child: Text(
+                  'محجوز',
+                  style: TextStyle(fontSize: 11, color: MiaadColors.paid, fontWeight: FontWeight.w700),
+                ),
               ),
           ],
         ),

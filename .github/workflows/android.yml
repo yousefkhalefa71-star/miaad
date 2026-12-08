@@ -1,0 +1,76 @@
+# Builds the Android app (APK) and publishes it as the newest GitHub release:
+#   https://github.com/<owner>/miaad/releases/latest/download/miaad.apk
+# One-time setup: Settings → Secrets and variables → Actions → Secrets:
+#   MIAAD_KEYSTORE_BASE64, MIAAD_KEYSTORE_PASSWORD (the app's signing key: every
+#   update must be signed with it, so keep a copy somewhere safe).
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/miaad/**', 'packages/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check settings
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          KEYSTORE: ${{ secrets.MIAAD_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.MIAAD_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::error::Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY under Settings → Secrets and variables → Actions → Variables"; exit 1
+          fi
+          case "$SUPABASE_PUBLISHABLE_KEY" in sb_secret_*) echo "::error::That is the SECRET key."; exit 1;; esac
+          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
+            # Still build, to catch errors, but never hand out an APK signed with a throwaway key.
+            echo "::warning::No signing key yet: building only. Add MIAAD_KEYSTORE_BASE64 and MIAAD_KEYSTORE_PASSWORD under Settings → Secrets and variables → Actions → Secrets"
+          else
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/miaad.jks"
+            echo "MIAAD_KEYSTORE=$RUNNER_TEMP/miaad.jks" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+          cache: true
+
+      - name: Build
+        working-directory: apps/miaad
+        env:
+          MIAAD_KEYSTORE_PASSWORD: ${{ secrets.MIAAD_KEYSTORE_PASSWORD }}
+        run: >
+          flutter build apk --release
+          --build-number=${{ github.run_number }}
+          --dart-define=ANDROID_BUILD=${{ github.run_number }}
+          --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }}
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+
+      - name: Publish
+        if: env.MIAAD_KEYSTORE != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp apps/miaad/build/app/outputs/flutter-apk/app-release.apk miaad.apk
+          gh release create "android-${{ github.run_number }}" miaad.apk --latest \
+            --title "ميعاد للأندرويد (${{ github.run_number }})" \
+            --notes "نزّل miaad.apk وثبّته. لو عندك نسخة قديمة ثبّت الجديدة فوقها."

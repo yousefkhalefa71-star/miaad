@@ -1,9 +1,12 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:miaad_core/miaad_core.dart';
 
 import '../admin/data/staff_session.dart';
+import '../config.dart';
 import '../push/push.dart';
 import 'models.dart';
 import 'repository.dart';
@@ -133,8 +136,21 @@ final notificationsProvider = FutureProvider<List<AppNotification>>((ref) {
   return repo.notifications();
 });
 
-/// The browser's answer about phone notifications ('granted', 'default', 'denied', 'unsupported').
-/// When already allowed, the token for this browser is sent again, as Firebase may change it.
+/// True when the installed Android app is older than the newest release, so the
+/// student is offered the download (there is no store to update it).
+final newAndroidVersionProvider = FutureProvider<bool>((ref) async {
+  if (AppConfig.androidBuild == 0) return false;
+  try {
+    final res = await http.get(Uri.parse(AppConfig.latestReleaseApi)).timeout(const Duration(seconds: 10));
+    final tag = (jsonDecode(res.body) as Map<String, dynamic>)['tag_name'] as String? ?? '';
+    return (int.tryParse(tag.replaceFirst('android-', '')) ?? 0) > AppConfig.androidBuild;
+  } catch (_) {
+    return false;
+  }
+});
+
+/// The browser's (or Android app's) answer about phone notifications ('granted', 'default', 'denied', 'unsupported').
+/// When already allowed, the token for this device is sent again, as Firebase may change it.
 final pushStateProvider = FutureProvider<String>((ref) async {
   final signedIn = ref.watch(authProvider).stage == AuthStage.ready;
   final state = await pushState();

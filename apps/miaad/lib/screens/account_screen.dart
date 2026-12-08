@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:miaad_core/miaad_core.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../config.dart';
 import '../data/providers.dart';
 import 'account_pages.dart';
 
@@ -51,6 +54,13 @@ class AccountScreen extends ConsumerWidget {
             title: const Text('غيّر الباسورد'),
             onTap: () => context.push('/account/password'),
           ),
+          if (kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+            ListTile(
+              key: const Key('download-android'),
+              leading: const Icon(Icons.android),
+              title: const Text('نزّل تطبيق ميعاد للأندرويد'),
+              onTap: () => launchUrl(Uri.parse(AppConfig.apkUrl)),
+            ),
           ListTile(
             key: const Key('privacy'),
             leading: const Icon(Icons.privacy_tip_outlined),

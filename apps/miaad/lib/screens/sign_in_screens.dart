@@ -386,9 +386,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> with _Busy {
           child: const Text('يلا نبدأ'),
         ),
       ],
-      footer: [
-        TextButton(onPressed: () => ref.read(authProvider.notifier).signOut(), child: const Text('خروج')),
-      ],
+      footer: [TextButton(onPressed: () => ref.read(authProvider.notifier).signOut(), child: const Text('خروج'))],
     );
   }
 }

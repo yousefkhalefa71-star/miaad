@@ -1,5 +1,5 @@
-/// Phone notifications (web push through Firebase). Only the web build has them;
-/// elsewhere (tests, a future native app) these say "unsupported".
+/// Phone notifications through Firebase: web push in the browser, Firebase
+/// Messaging in the Android app. Elsewhere (tests) these say "unsupported".
 library;
 
-export 'push_stub.dart' if (dart.library.js_interop) 'push_web.dart';
+export 'push_stub.dart' if (dart.library.js_interop) 'push_web.dart' if (dart.library.io) 'push_io.dart';

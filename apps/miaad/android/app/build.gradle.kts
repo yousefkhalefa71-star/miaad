@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.miaad.miaad_student"
+    namespace = "com.miaad.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,8 +15,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.miaad.miaad_student"
+        applicationId = "com.miaad.app"  // fixed forever once students install it
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -29,11 +28,24 @@ android {
         versionName = flutter.versionName
     }
 
+    // The release key comes from the CI secrets (see .github/workflows/android.yml).
+    // Every update must be signed with the same key, or phones refuse to install it.
+    val keystore = System.getenv("MIAAD_KEYSTORE")
+    signingConfigs {
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("MIAAD_KEYSTORE_PASSWORD")
+                keyAlias = "miaad"
+                keyPassword = System.getenv("MIAAD_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the key (a local build) the APK is signed with the debug key: fine to try, not to hand out.
+            signingConfig = signingConfigs.getByName(if (keystore != null) "release" else "debug")
         }
     }
 }

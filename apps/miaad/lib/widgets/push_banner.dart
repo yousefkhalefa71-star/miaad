@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:miaad_core/miaad_core.dart';
@@ -39,9 +40,10 @@ class PushBanner extends ConsumerWidget {
         icon: Icons.notifications_off_outlined,
         color: MiaadColors.muted,
         background: MiaadColors.background,
-        text: 'الإشعارات مقفولة من إعدادات المتصفح. افتحها من هناك لو عاوزها توصلك والتطبيق مقفول.',
+        text: 'الإشعارات مقفولة من الإعدادات. افتحها من هناك لو عاوزها توصلك والتطبيق مقفول.',
       ),
-      'unsupported' when explain => const NoticeBanner(
+      // Only the iPhone browser needs this; the Android app is set up in the build.
+      'unsupported' when explain && kIsWeb => const NoticeBanner(
         icon: Icons.ios_share,
         color: MiaadColors.muted,
         background: MiaadColors.background,

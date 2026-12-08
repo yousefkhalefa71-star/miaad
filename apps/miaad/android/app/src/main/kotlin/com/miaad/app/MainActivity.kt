@@ -1,4 +1,4 @@
-package com.miaad.miaad_student
+package com.miaad.app
 
 import io.flutter.embedding.android.FlutterActivity
 

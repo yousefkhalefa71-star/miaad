@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:miaad_core/miaad_core.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../config.dart';
 import '../data/providers.dart';
 import '../data/trips.dart';
 import '../widgets/push_banner.dart';
@@ -40,6 +42,17 @@ class HomeScreen extends ConsumerWidget {
                 children: [
                   _NextTripCard(trip: next),
                   const SizedBox(height: 16),
+                  if (ref.watch(newAndroidVersionProvider).value ?? false) ...[
+                    NoticeBanner(
+                      key: const Key('update-app'),
+                      icon: Icons.system_update,
+                      color: MiaadColors.info,
+                      background: MiaadColors.infoBg,
+                      text: 'فيه نسخة جديدة من ميعاد. دوس هنا ونزّلها وثبّتها فوق القديمة.',
+                      onTap: () => launchUrl(Uri.parse(AppConfig.apkUrl), mode: LaunchMode.externalApplication),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   const PushBanner(),
                   if (ref.watch(pushStateProvider).value == 'default') const SizedBox(height: 16),
                   if (weekOrder == null) ...[
