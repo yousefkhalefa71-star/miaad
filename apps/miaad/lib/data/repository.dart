@@ -70,6 +70,9 @@ abstract interface class BookingRepository {
   /// Fires when a new message arrives for the signed-in student.
   Stream<void> notificationChanges();
 
+  /// Where to send phone notifications for the signed-in student (one per browser).
+  Future<void> savePushToken(String token);
+
   /// [current] is checked first, so an open phone can't change it unnoticed.
   Future<void> changePassword({required String current, required String next});
 
@@ -338,6 +341,9 @@ class DemoBookingRepository implements BookingRepository {
 
   @override
   Stream<void> notificationChanges() => const Stream.empty();
+
+  @override
+  Future<void> savePushToken(String token) async {}
 
   @override
   Future<void> changePassword({required String current, required String next}) async {

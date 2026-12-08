@@ -309,6 +309,10 @@ class SupabaseBookingRepository implements BookingRepository {
   }
 
   @override
+  Future<void> savePushToken(String token) =>
+      _guard(() => _db.rpc<dynamic>('save_push_token', params: {'p_token': token}));
+
+  @override
   Future<void> changePassword({required String current, required String next}) => _guard(() async {
     final user = _auth.currentUser;
     if (user == null) throw const RepositoryException('not_authenticated');

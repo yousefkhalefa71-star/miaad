@@ -5,6 +5,7 @@ import 'package:miaad_core/miaad_core.dart';
 
 import '../data/providers.dart';
 import '../data/trips.dart';
+import '../widgets/push_banner.dart';
 import '../widgets/ui.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -39,6 +40,8 @@ class HomeScreen extends ConsumerWidget {
                 children: [
                   _NextTripCard(trip: next),
                   const SizedBox(height: 16),
+                  const PushBanner(),
+                  if (ref.watch(pushStateProvider).value == 'default') const SizedBox(height: 16),
                   if (weekOrder == null) ...[
                     _YellowButton(
                       key: const Key('book-week'),

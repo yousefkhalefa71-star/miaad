@@ -32,6 +32,7 @@ create_order  →  pending_payment ──submit_payment──▶ payment_submitt
 - **الموظفين:** `confirm_payment`، `reject_payment`، `mark_refund_paid`، `request_exception_refund`، `approve_refund` (مالك)، `set_student_status`
 - **المجدول (pg_cron):** `private.cancel_unpaid_orders` كل ١٠ دقايق، و`private.weekly_reminder` كل ساعة (بيبعت تذكير الساعة ٩ بالليل يوم القفل بس).
 - **الإشعارات:** جدول `notifications` (كل طالب بيشوف بتاعته بس). بتتكتب لوحدها لما الدفع يتأكد أو يترفض، أو الحجز يتلغي لعدم الدفع، أو المرتجع يتصرف، أو الشكوى تتقفل.
+- **إشعار الموبايل:** أي سطر جديد في `notifications` بيبعته (عن طريق pg_net) لدالة `push` (Edge Function في `supabase/functions/push`)، اللي بتبعته بـ Firebase لأجهزة الطالب في `push_tokens`. محتاجة سر `FIREBASE_SERVICE_ACCOUNT` في Edge Function Secrets؛ من غيره بترد "push off" والجرس جوه التطبيق شغال عادي.
 
 ## لسه ماتعملش (المرحلة ٢)
 اقتراح أرخص خليط عربيات، تحويل الكرسي من قايمة الانتظار، كشف الركاب، الكشف الأسبوعي للمكتب، رسائل واتساب، أولوية الكابتن.

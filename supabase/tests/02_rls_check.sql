@@ -41,6 +41,11 @@ begin
   if n > 0 then raise exception 'ثغرة: الطالب شايف خطة العربيات'; end if;
   select count(*) into n from public.audit_log;
   if n > 0 then raise exception 'ثغرة: الطالب شايف سجل العمليات'; end if;
+  begin
+    select count(*) into n from public.push_tokens;
+    raise exception 'ثغرة: الطالب شايف أجهزة الطلاب';
+  exception when insufficient_privilege then null;
+  end;
   select count(*) into n from public.notifications where student_id <> v_me;
   if n > 0 then raise exception 'ثغرة: الطالب شايف إشعارات طلاب تانيين'; end if;
   begin

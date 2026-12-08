@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:miaad_core/miaad_core.dart';
 
 import '../data/providers.dart';
+import '../widgets/push_banner.dart';
 import '../widgets/ui.dart';
 
 /// The student's messages from management: payment confirmed, the Thursday reminder…
@@ -29,15 +30,24 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('الإشعارات')),
       body: switch (ref.watch(notificationsProvider)) {
-        AsyncData(value: final list) when list.isEmpty => const Center(
-          child: Text('مفيش إشعارات لسه', style: TextStyle(color: MiaadColors.muted)),
-        ),
         AsyncData(value: final list) => ListView.separated(
           padding: const EdgeInsets.all(16),
-          itemCount: list.length,
+          itemCount: list.length + 1,
           separatorBuilder: (_, _) => const SizedBox(height: 8),
           itemBuilder: (_, i) {
-            final n = list[i];
+            if (i == 0) {
+              return Column(
+                children: [
+                  const PushBanner(explain: true),
+                  if (list.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 48),
+                      child: Text('مفيش إشعارات لسه', style: TextStyle(color: MiaadColors.muted)),
+                    ),
+                ],
+              );
+            }
+            final n = list[i - 1];
             return Panel(
               color: n.read ? null : MiaadColors.infoBg,
               child: Column(

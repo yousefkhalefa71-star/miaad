@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:miaad_core/miaad_core.dart';
 
 import '../admin/data/staff_session.dart';
+import '../push/push.dart';
 import 'models.dart';
 import 'repository.dart';
 
@@ -130,6 +131,22 @@ final notificationsProvider = FutureProvider<List<AppNotification>>((ref) {
   final repo = ref.watch(repositoryProvider);
   if (ref.watch(authProvider).stage != AuthStage.ready) return const [];
   return repo.notifications();
+});
+
+/// The browser's answer about phone notifications ('granted', 'default', 'denied', 'unsupported').
+/// When already allowed, the token for this browser is sent again, as Firebase may change it.
+final pushStateProvider = FutureProvider<String>((ref) async {
+  final signedIn = ref.watch(authProvider).stage == AuthStage.ready;
+  final state = await pushState();
+  if (state == 'granted' && signedIn) {
+    try {
+      final token = await refreshPush();
+      if (token != null) await ref.read(repositoryProvider).savePushToken(token);
+    } catch (_) {
+      // No phone notifications this time; the bell inside the app still works.
+    }
+  }
+  return state;
 });
 
 final unreadNotificationsProvider = Provider<int>(

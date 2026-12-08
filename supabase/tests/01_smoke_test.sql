@@ -142,6 +142,23 @@ do $$ begin
   if exists (select 1 from public.notifications where read_at is null) then raise exception 'BUG: still unread'; end if;
   raise notice 'ok: notifications read';
 end $$;
+-- Phone notifications: a student saves this browser's token; another student signing in on it takes it over.
+select public.save_push_token('fcm-token-for-tests-0000000001');
+do $$ begin
+  perform public.save_push_token('short');
+  raise exception 'BUG: bad token accepted';
+exception when others then
+  if sqlerrm like 'BUG%' then raise; end if;
+  raise notice 'ok: bad token refused (%)', sqlerrm;
+end $$;
+reset role;
+do $$ begin
+  if (select student_id from public.push_tokens where token = 'fcm-token-for-tests-0000000001') <> '11111111-1111-1111-1111-111111111111'
+    then raise exception 'BUG: token not saved'; end if;
+  perform private.notify('11111111-1111-1111-1111-111111111111', 'test', 'تجربة', 'تجربة');  -- trigger must not fail without pg_net
+  raise notice 'ok: push token';
+end $$;
+set role authenticated;
 reset role;
 
 -- ===== exception refunds are capped at what was paid =====
