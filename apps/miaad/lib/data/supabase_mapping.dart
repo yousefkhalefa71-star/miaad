@@ -99,7 +99,7 @@ const orderSelect =
 /// Staff payments page: the order, who made it, and any transfer to check.
 const staffOrderSelect =
     'id, reference_code, total_amount, status, created_at, '
-    'profiles(full_name), payments(method, transaction_ref, proof_path, status)';
+    'profiles(full_name), payments(method, transaction_ref, proof_path, status), bookings(status)';
 
 StaffOrder staffOrderFromRow(Row r) {
   final status = OrderStatus.fromWire(r['status'] as String);
@@ -111,6 +111,7 @@ StaffOrder staffOrderFromRow(Row r) {
     orderId: r['id'] as String,
     referenceCode: r['reference_code'] as String,
     total: r['total_amount'] as num,
+    days: (r['bookings'] as List? ?? const []).where((b) => (b as Row)['status'] == 'active').length,
     status: status,
     studentName: (r['profiles'] as Row?)?['full_name'] as String? ?? 'طالب',
     transfer: submitted.isEmpty

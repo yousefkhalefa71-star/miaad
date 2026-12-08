@@ -137,6 +137,9 @@ class RefundRuleError implements Exception {
 }
 
 /// Every refund in the database, newest first (Supabase only).
+/// Ticks when students book, pay or cancel; the admin shell refreshes the pages on it.
+final liveChangesProvider = StreamProvider<int>((ref) => _liveRepo(ref)?.staffChanges() ?? const Stream.empty());
+
 final liveRefundsProvider = FutureProvider<List<Refund>>((ref) => _liveRepo(ref)!.staffRefunds());
 
 /// With Supabase the list comes from [liveRefundsProvider] and every action is

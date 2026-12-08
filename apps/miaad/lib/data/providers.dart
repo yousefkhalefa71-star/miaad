@@ -115,6 +115,21 @@ final ordersProvider = AsyncNotifierProvider<OrdersNotifier, List<WeekOrder>>(Or
 /// The week the student should book now.
 final bookableWeekProvider = Provider<DateTime>((ref) => bookableWeek(ref.watch(clockProvider)()));
 
+/// This week's orders that still have a day booked; an order whose days were
+/// all cancelled doesn't stop the student booking again.
+final weekOrdersProvider = Provider<List<WeekOrder>>((ref) {
+  final week = ref.watch(bookableWeekProvider);
+  return [
+    for (final o in ref.watch(ordersProvider).value ?? const <WeekOrder>[])
+      if (o.weekStart == week && o.status != OrderStatus.cancelled && o.days.isNotEmpty) o,
+  ];
+});
+
+/// Days of this week already booked, which can't be booked twice.
+final bookedDaysProvider = Provider<Set<DateTime>>(
+  (ref) => {for (final o in ref.watch(weekOrdersProvider)) for (final d in o.days) d.date},
+);
+
 /// Most recent order with at least one active day, for "same days as last week".
 final lastOrderProvider = Provider<WeekOrder?>((ref) {
   final orders = ref.watch(ordersProvider).value ?? const [];

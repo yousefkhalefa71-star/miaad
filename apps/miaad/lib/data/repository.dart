@@ -274,6 +274,7 @@ class DemoBookingRepository implements BookingRepository {
           orderId: o.id,
           referenceCode: o.referenceCode,
           total: o.total,
+          days: o.days.length,
           status: o.status,
           studentName: _accounts[_orderOwner[o.id]]?.fullName ?? 'طالب',
           transfer: o.status == OrderStatus.paymentSubmitted
@@ -396,12 +397,16 @@ class StaffOrder {
     required this.total,
     required this.status,
     required this.studentName,
+    this.days = 0,
     this.transfer,
   });
 
   final String orderId;
   final String referenceCode;
   final num total;
+
+  /// Days still booked, so staff can check the amount against them.
+  final int days;
   final OrderStatus status;
   final String studentName;
 

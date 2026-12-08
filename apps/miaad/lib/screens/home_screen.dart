@@ -17,11 +17,11 @@ class HomeScreen extends ConsumerWidget {
     final upcoming = ref.watch(upcomingTripsProvider);
     final next = upcoming.firstOrNull;
     final lastOrder = ref.watch(lastOrderProvider);
-    final weekOrder = ref
-        .watch(ordersProvider)
-        .value
-        ?.where((o) => o.weekStart == week && o.status != OrderStatus.cancelled)
-        .firstOrNull;
+    final weekOrders = ref.watch(weekOrdersProvider);
+    // The order that needs the student first: one still waiting for money.
+    final weekOrder =
+        weekOrders.where((o) => o.status == OrderStatus.pendingPayment).firstOrNull ?? weekOrders.firstOrNull;
+    final canAddDays = ref.watch(bookedDaysProvider).length < operatingDays(week).length;
     final firstName = profile?.fullName.split(' ').first ?? '';
     final text = Theme.of(context).textTheme;
 
@@ -54,13 +54,23 @@ class HomeScreen extends ConsumerWidget {
                         label: const Text('نفس أيام الأسبوع اللي فات'),
                       ),
                     ],
-                  ] else
+                  ] else ...[
                     _YellowButton(
                       key: const Key('open-week'),
                       label: weekOrder.status == OrderStatus.pendingPayment ? 'ادفع حجز الأسبوع' : 'تفاصيل حجز الأسبوع',
                       icon: Icons.receipt_long,
                       onPressed: () => context.go('/pay/${weekOrder.id}'),
                     ),
+                    if (canAddDays) ...[
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        key: const Key('add-days'),
+                        onPressed: () => context.go('/book'),
+                        icon: const Icon(Icons.add),
+                        label: const Text('احجز أيام زيادة'),
+                      ),
+                    ],
+                  ],
                   const SizedBox(height: 16),
                   Row(
                     children: [

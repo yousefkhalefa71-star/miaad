@@ -29,8 +29,9 @@ class _BookWeekScreenState extends ConsumerState<BookWeekScreen> {
     if (last == null) return;
     _stop = last.stop;
     if (widget.prefillFromLastWeek) {
+      final booked = {for (final d in ref.read(bookedDaysProvider)) d.weekday};
       for (final d in last.days) {
-        _selected[d.date.weekday] = d.returnSlotId;
+        if (!booked.contains(d.date.weekday)) _selected[d.date.weekday] = d.returnSlotId;
       }
     }
   }
@@ -66,6 +67,7 @@ class _BookWeekScreenState extends ConsumerState<BookWeekScreen> {
     final stops = ref.watch(stopsProvider);
     final slots = ref.watch(returnSlotsProvider);
     final price = ref.watch(priceProvider).value ?? 0;
+    final booked = ref.watch(bookedDaysProvider);
     final text = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -103,6 +105,7 @@ class _BookWeekScreenState extends ConsumerState<BookWeekScreen> {
                         child: _DayColumn(
                           day: day,
                           selected: _selected.containsKey(day.weekday),
+                          booked: booked.contains(day),
                           onTap: () => setState(
                             () => _selected.containsKey(day.weekday)
                                 ? _selected.remove(day.weekday)
@@ -236,9 +239,12 @@ class _BookWeekScreenState extends ConsumerState<BookWeekScreen> {
 }
 
 class _DayColumn extends StatelessWidget {
-  const _DayColumn({required this.day, required this.selected, required this.onTap});
+  const _DayColumn({required this.day, required this.selected, required this.booked, required this.onTap});
   final DateTime day;
   final bool selected;
+
+  /// Already in another order this week: shown, but can't be picked again.
+  final bool booked;
   final VoidCallback onTap;
 
   @override
@@ -246,7 +252,7 @@ class _DayColumn extends StatelessWidget {
     return InkWell(
       key: Key('day-${day.weekday}'),
       borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
+      onTap: booked ? null : onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Column(
@@ -267,11 +273,23 @@ class _DayColumn extends StatelessWidget {
               height: 26,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: selected ? MiaadColors.info : Colors.transparent,
-                border: Border.all(color: selected ? MiaadColors.info : MiaadColors.border, width: 2),
+                color: selected ? MiaadColors.info : booked ? MiaadColors.paidBg : Colors.transparent,
+                border: Border.all(
+                  color: selected ? MiaadColors.info : booked ? MiaadColors.paid : MiaadColors.border,
+                  width: 2,
+                ),
               ),
-              child: selected ? const Icon(Icons.check, size: 16, color: Colors.white) : null,
+              child: selected
+                  ? const Icon(Icons.check, size: 16, color: Colors.white)
+                  : booked
+                  ? const Icon(Icons.check, size: 16, color: MiaadColors.paid)
+                  : null,
             ),
+            if (booked)
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text('محجوز', style: TextStyle(fontSize: 11, color: MiaadColors.paid, fontWeight: FontWeight.w700)),
+              ),
           ],
         ),
       ),

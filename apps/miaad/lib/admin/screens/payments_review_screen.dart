@@ -5,6 +5,7 @@ import 'package:miaad_core/miaad_core.dart';
 
 import '../../data/providers.dart';
 import '../../data/repository.dart';
+import '../data/money.dart' show liveChangesProvider;
 import '../data/staff_session.dart';
 
 /// Transfers students reported that no one has checked yet (dashboard alert).
@@ -14,7 +15,7 @@ final transfersToReviewProvider = FutureProvider<int>((ref) async {
 });
 
 class _Transfer {
-  _Transfer(this.student, this.code, this.method, this.ref, this.amount, {this.orderId, this.proofPath});
+  _Transfer(this.student, this.code, this.method, this.ref, this.amount, {this.orderId, this.proofPath, this.days = 0});
 
   /// Set for orders students made in this app (the rest are sample rows).
   final String? orderId;
@@ -26,16 +27,20 @@ class _Transfer {
   /// The transfer screenshot in storage; null for payments sent before screenshots.
   final String? proofPath;
   final num amount;
+
+  /// Days booked; 0 on sample rows.
+  final int days;
   String? decision;
 }
 
 /// An order still waiting for money, looked up by its booking code.
 class _UnpaidOrder {
-  _UnpaidOrder(this.code, this.student, this.amount, {this.orderId});
+  _UnpaidOrder(this.code, this.student, this.amount, {this.orderId, this.days = 0});
   final String? orderId;
   final String code;
   final String student;
   final num amount;
+  final int days;
   String? recordedBy;
   DateTime? recordedAt;
 }
@@ -87,10 +92,13 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
       final orders = await _repo.staffOrdersAwaitingPayment();
       if (!mounted) return;
       setState(() {
+        // A reload replaces the real rows nobody has acted on yet; decided ones stay as a log.
+        _transfers.removeWhere((t) => t.orderId != null && t.decision == null);
+        _unpaid.removeWhere((o) => o.orderId != null && o.recordedBy == null);
         // Real orders first, newest on top.
         for (final o in orders.reversed) {
           if (o.status == OrderStatus.pendingPayment) {
-            _unpaid.insert(0, _UnpaidOrder(o.referenceCode, o.studentName, o.total, orderId: o.orderId));
+            _unpaid.insert(0, _UnpaidOrder(o.referenceCode, o.studentName, o.total, orderId: o.orderId, days: o.days));
           } else if (o.transfer case final t?) {
             _transfers.insert(
               0,
@@ -102,6 +110,7 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
                 o.total,
                 orderId: o.orderId,
                 proofPath: t.proofPath,
+                days: o.days,
               ),
             );
           }
@@ -174,6 +183,7 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('${egp(r.amount)} — ${r.student}', style: text.titleMedium),
+        if (r.days > 0) _DaysLine(days: r.days, amount: r.amount),
         Text('${r.code} · ${r.method.label}${r.ref.isEmpty ? '' : ' · رقم العملية ${r.ref}'}', style: text.bodySmall),
         if (r.proofPath case final path?)
           TextButton.icon(
@@ -243,6 +253,7 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(liveChangesProvider, (_, _) => _load());
     final text = Theme.of(context).textTheme;
     final pending = _transfers.where((r) => r.decision == null).length;
     final match = _match;
@@ -287,7 +298,14 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
                       spacing: 12,
                       runSpacing: 8,
                       children: [
-                        Text('${match.student} · ${match.code}', style: text.titleMedium),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('${match.student} · ${match.code}', style: text.titleMedium),
+                            if (match.days > 0) _DaysLine(days: match.days, amount: match.amount),
+                          ],
+                        ),
                         FilledButton.icon(
                           key: const Key('record-cash'),
                           icon: const Icon(Icons.payments_outlined),
@@ -320,6 +338,23 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
           for (final r in _transfers) _transferCard(r, text),
         ],
       ),
+    );
+  }
+}
+
+/// "٦ أيام × ١١٠ ج" — red when the amount isn't a whole number of days.
+class _DaysLine extends StatelessWidget {
+  const _DaysLine({required this.days, required this.amount});
+  final int days;
+  final num amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final perDay = amount / days;
+    final even = perDay == perDay.roundToDouble();
+    return Text(
+      '${arabicDayCount(days)} × ${even ? egp(perDay) : '${egp(amount)} (مش مقسوم على الأيام)'}',
+      style: TextStyle(color: even ? MiaadColors.muted : MiaadColors.cancelled, fontWeight: FontWeight.w600),
     );
   }
 }

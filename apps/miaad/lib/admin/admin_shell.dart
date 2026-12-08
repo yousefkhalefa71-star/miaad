@@ -4,6 +4,7 @@ import 'package:miaad_core/miaad_core.dart';
 
 import '../data/providers.dart';
 import '../data/supabase_repository.dart';
+import 'data/money.dart' show liveChangesProvider, liveRefundsProvider, liveWeekProvider;
 import 'data/staff_session.dart';
 import 'screens/bookings_screen.dart';
 import 'screens/dashboard_screen.dart';
@@ -46,6 +47,12 @@ class _AdminShellState extends ConsumerState<AdminShell> {
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(currentStaffProvider);
+    ref.listen(liveChangesProvider, (_, _) {
+      ref
+        ..invalidate(liveWeekProvider)
+        ..invalidate(liveRefundsProvider)
+        ..invalidate(transfersToReviewProvider);
+    });
     // Signed out or suspended: the router is about to leave this page.
     if (me == null) return const SizedBox.shrink();
     // Payments, refunds, the weekly report, student messages and pickup points read the database; the rest show demo data.

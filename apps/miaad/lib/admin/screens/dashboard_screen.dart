@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:miaad_core/miaad_core.dart';
 
-import '../data/admin_data.dart';
 import '../data/money.dart';
 import '../data/staff_session.dart';
 import 'payments_review_screen.dart' show transfersToReviewProvider;
@@ -15,13 +14,10 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final showMoney = ref.watch(canProvider(Permission.viewMoneyOnDashboard));
     final report = ref.watch(weeklyReportProvider);
-    final day = ref.watch(selectedDayProvider);
-    final today = report.days.where((d) => d.day == day).firstOrNull ?? report.days.first;
     final refunds = ref.watch(refundsProvider);
     final openRefunds = refunds.where(
       (r) => r.status == RefundStatus.pending || r.status == RefundStatus.awaitingOwner,
     );
-    final text = Theme.of(context).textTheme;
 
     return Scaffold(
       appBar: AppBar(title: const Text('لوحة التحكم')),
@@ -32,20 +28,6 @@ class DashboardScreen extends ConsumerWidget {
             spacing: 16,
             runSpacing: 16,
             children: [
-              _StatCard(
-                icon: Icons.directions_bus_rounded,
-                color: MiaadColors.info,
-                background: MiaadColors.infoBg,
-                value: arabicDigits(today.vehicles),
-                label: 'عربية ${arabicWeekday(today.day)}',
-              ),
-              _StatCard(
-                icon: Icons.groups_rounded,
-                color: MiaadColors.paid,
-                background: MiaadColors.paidBg,
-                value: arabicDigits(today.students),
-                label: 'طالب ${arabicWeekday(today.day)}',
-              ),
               _StatCard(
                 icon: Icons.check_circle_rounded,
                 color: MiaadColors.pending,
@@ -61,6 +43,22 @@ class DashboardScreen extends ConsumerWidget {
                 label: 'استردادات مفتوحة',
               ),
             ],
+          ),
+          const SizedBox(height: 24),
+          _Panel(
+            title: 'الأسبوع يوم بيوم',
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final d in report.days)
+                  _DayTile(
+                    label: arabicDayMonth(d.day),
+                    students: d.students,
+                    vehicles: d.vehicles,
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 24),
           LayoutBuilder(
@@ -102,8 +100,6 @@ class DashboardScreen extends ConsumerWidget {
               );
             },
           ),
-          const SizedBox(height: 12),
-          Text('الأرقام من بيانات تجريبية لحد ما قاعدة البيانات تتوصل.', style: text.bodySmall),
         ],
       ),
     );
@@ -145,6 +141,48 @@ class _StatCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// One day of the week: students and vehicles booked.
+class _DayTile extends StatelessWidget {
+  const _DayTile({required this.label, required this.students, required this.vehicles});
+  final String label;
+  final int students;
+  final int vehicles;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+        width: 150,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          border: Border.all(color: MiaadColors.border),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: const TextStyle(fontWeight: FontWeight.w700, color: MiaadColors.navy)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const Icon(Icons.groups_rounded, size: 18, color: MiaadColors.paid),
+                const SizedBox(width: 6),
+                Flexible(child: Text('${arabicDigits(students)} طالب')),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(Icons.directions_bus_rounded, size: 18, color: MiaadColors.info),
+                const SizedBox(width: 6),
+                Flexible(child: Text('${arabicDigits(vehicles)} عربية')),
+              ],
+            ),
+          ],
+        ),
     );
   }
 }

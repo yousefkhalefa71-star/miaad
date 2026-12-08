@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:miaad_core/miaad_core.dart';
 import 'package:miaad_app/app.dart';
 import 'package:miaad_app/data/models.dart';
 import 'package:miaad_app/data/providers.dart';
@@ -78,6 +79,27 @@ void main() {
     await tester.tap(find.byKey(const Key('sign-in')));
     await tester.pumpAndSettle();
     expect(repo.currentProfile?.fullName, 'مريم أحمد');
+  });
+
+  testWidgets('after booking, the student can add the other days; booked ones are locked', (tester) async {
+    await phoneSize(tester);
+    final repo = DemoBookingRepository(clock: () => now, signedInAs: student);
+    final week = bookableWeek(now);
+    final stop = (await repo.stops()).first;
+    final slot = (await repo.returnSlots()).firstWhere((s) => s.isMain);
+    await repo.createOrder(weekStart: week, stop: stop, days: [DayChoice(date: week, returnSlotId: slot.id)]);
+    await tester.pumpWidget(app(repo));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('open-week')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('add-days')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('محجوز'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('day-${DateTime.saturday}')));
+    await tester.tap(find.byKey(const Key('day-${DateTime.monday}')));
+    await tester.pumpAndSettle();
+    expect(find.text('يوم واحد'), findsOneWidget, reason: 'Saturday is already booked, only Monday is new');
   });
 
   testWidgets('student books two days, then reports a transfer', (tester) async {

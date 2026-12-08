@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:miaad_core/miaad_core.dart';
@@ -19,6 +20,25 @@ class SupabaseBookingRepository implements BookingRepository {
   final SupabaseClient _db;
   StudentProfile? _profile;
   String? _routeId;
+
+  /// Ticks whenever an order, booking, payment or refund changes, so the admin
+  /// pages refresh while open. RLS decides which rows each user hears about.
+  Stream<int> staffChanges() {
+    var n = 0;
+    final out = StreamController<int>();
+    final channel = _db.channel('admin-changes');
+    for (final table in const ['orders', 'bookings', 'payments', 'refunds']) {
+      channel.onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: table,
+        callback: (_) => out.add(++n),
+      );
+    }
+    channel.subscribe();
+    out.onCancel = () => _db.removeChannel(channel);
+    return out.stream;
+  }
 
   /// Set when the signed-in user is in the staff table (role comes from there).
   StaffMember? currentStaff;

@@ -15,6 +15,9 @@ import '../widgets/day_picker.dart';
 class BookingsScreen extends ConsumerWidget {
   const BookingsScreen({super.key});
 
+  /// The day details below the week table; "عرض اليوم" scrolls to them.
+  static final _dayDetails = GlobalKey();
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final day = ref.watch(selectedDayProvider);
@@ -55,9 +58,19 @@ class BookingsScreen extends ConsumerWidget {
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: OutlinedButton(
-                        onPressed: () => ref.read(selectedDayProvider.notifier).select(d),
-                        style: OutlinedButton.styleFrom(minimumSize: const Size(64, 36)),
-                        child: const Text('عرض اليوم'),
+                        onPressed: () {
+                          ref.read(selectedDayProvider.notifier).select(d);
+                          if (_dayDetails.currentContext case final c?) {
+                            Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 300));
+                          }
+                        },
+                        style: d == day
+                            ? OutlinedButton.styleFrom(
+                                minimumSize: const Size(64, 36),
+                                backgroundColor: MiaadColors.infoBg,
+                              )
+                            : OutlinedButton.styleFrom(minimumSize: const Size(64, 36)),
+                        child: Text(d == day ? 'معروض تحت' : 'عرض اليوم'),
                       ),
                     ),
                   ];
@@ -71,7 +84,7 @@ class BookingsScreen extends ConsumerWidget {
             style: text.bodySmall,
           ),
           const SizedBox(height: 24),
-          const DayPicker(),
+          DayPicker(key: _dayDetails),
           const SizedBox(height: 24),
           Text('الذهاب — ${arabicDigits(bookings.length)} طالب', style: text.titleMedium),
           const SizedBox(height: 8),
