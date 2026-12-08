@@ -19,12 +19,11 @@ abstract final class AppConfig {
   static const supportWhatsapp = String.fromEnvironment('SUPPORT_WHATSAPP', defaultValue: '201032453163');
 
   /// Firebase project "maiiid" (public client settings, like web/firebase-config.js).
-  /// The Android app id comes from Firebase console → Project settings → Your apps → Android (com.miaad.app);
-  /// while it is empty the Android app just has no phone notifications.
+  /// The Android app id: Firebase console → Project settings → Your apps → Android (com.miaad.app).
   static const firebaseProject = 'maiiid';
   static const firebaseApiKey = 'AIzaSyB62cFchD3pakpzeBT3xXkWLWAR_gXlKWE';
   static const firebaseSenderId = '292989966720';
-  static const firebaseAndroidAppId = String.fromEnvironment('FIREBASE_ANDROID_APP_ID');
+  static const firebaseAndroidAppId = '1:292989966720:android:800084384e8eccdff88965';
 
   /// The Android app's build number (set by .github/workflows/android.yml; 0 elsewhere).
   static const androidBuild = int.fromEnvironment('ANDROID_BUILD');
