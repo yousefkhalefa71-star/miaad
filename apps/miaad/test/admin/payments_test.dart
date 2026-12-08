@@ -25,28 +25,6 @@ void main() {
     return container;
   }
 
-  testWidgets('assistant records cash by booking code', (tester) async {
-    await pump(tester);
-    await tester.enterText(find.byKey(const Key('cash-code')), '120045');
-    await tester.pump();
-    expect(find.text('سارة السيد · MI-120045'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('record-cash')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('سجّله مساعد (تجريبي)'), findsOneWidget);
-    // Recorded once only: the same code no longer matches.
-    await tester.enterText(find.byKey(const Key('cash-code')), 'MI-120045');
-    await tester.pump();
-    expect(find.byKey(const Key('record-cash')), findsNothing);
-  });
-
-  testWidgets('unknown code shows an error', (tester) async {
-    await pump(tester);
-    await tester.enterText(find.byKey(const Key('cash-code')), 'MI-999999');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pump();
-    expect(find.text('مفيش حجز مستني دفع بالكود ده.'), findsOneWidget);
-  });
-
   testWidgets('rejecting a transfer needs a reason', (tester) async {
     await pump(tester);
     await tester.tap(find.text('رفض').first);

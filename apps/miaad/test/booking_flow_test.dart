@@ -87,7 +87,11 @@ void main() {
     final week = bookableWeek(now);
     final stop = (await repo.stops()).first;
     final slot = (await repo.returnSlots()).firstWhere((s) => s.isMain);
-    await repo.createOrder(weekStart: week, stop: stop, days: [DayChoice(date: week, returnSlotId: slot.id)]);
+    await repo.createOrder(
+      weekStart: week,
+      stop: stop,
+      days: [DayChoice(date: week, returnSlotId: slot.id)],
+    );
     await tester.pumpWidget(app(repo));
     await tester.pumpAndSettle();
 
@@ -125,16 +129,14 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('continue')));
     await tester.tap(find.byKey(const Key('continue')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('MI-'), findsWidgets);
-
-    // Cash is the default (V1): instructions, no transfer form.
-    expect(find.byKey(const Key('cash-instructions')), findsOneWidget);
-    expect(find.byKey(const Key('pick-proof')), findsNothing);
-
-    // InstaPay shows where to send the money, then the transfer form.
+    // Transfer only, no cash, and the booking code stays out of the student's way.
+    expect(find.byKey(const Key('method-cash')), findsNothing);
+    expect(find.textContaining('MI-'), findsNothing);
+    expect(find.byKey(const Key('pay-destination')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('method-wallet')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('method-instapay')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('pay-destination')), findsOneWidget);
     // No screenshot yet: can't send.
     await tester.ensureVisible(find.byKey(const Key('submit-payment')));
     expect(tester.widget<FilledButton>(find.byKey(const Key('submit-payment'))).onPressed, isNull);

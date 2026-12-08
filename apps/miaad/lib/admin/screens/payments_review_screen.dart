@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:miaad_core/miaad_core.dart';
@@ -33,21 +32,9 @@ class _Transfer {
   String? decision;
 }
 
-/// An order still waiting for money, looked up by its booking code.
-class _UnpaidOrder {
-  _UnpaidOrder(this.code, this.student, this.amount, {this.orderId, this.days = 0});
-  final String? orderId;
-  final String code;
-  final String student;
-  final num amount;
-  final int days;
-  String? recordedBy;
-  DateTime? recordedAt;
-}
-
-/// The assistant's main screen: record cash handed over in person, and match
-/// each transfer against the bank/wallet app before confirming it.
-/// With Supabase: record_cash_payment, confirm_payment and reject_payment,
+/// The assistant's main screen: match each transfer against the bank/wallet
+/// app before confirming it. Students pay by transfer only, before the week starts.
+/// With Supabase: confirm_payment and reject_payment,
 /// which also log who did it. The demo adds a few sample rows.
 class PaymentsReviewScreen extends ConsumerStatefulWidget {
   const PaymentsReviewScreen({super.key});
@@ -58,9 +45,6 @@ class PaymentsReviewScreen extends ConsumerStatefulWidget {
 
 class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
   final _transfers = <_Transfer>[];
-  final _unpaid = <_UnpaidOrder>[];
-  final _code = TextEditingController();
-  String? _codeError;
   bool _loading = true;
   String? _loadError;
 
@@ -76,11 +60,6 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
         _Transfer('مريم علي', 'MI-093551', PaymentMethod.wallet, '010288811', 480),
         _Transfer('يوسف حسن', 'MI-771204', PaymentMethod.instapay, '7731920102', 720),
       ]);
-      _unpaid.addAll([
-        _UnpaidOrder('MI-120045', 'سارة السيد', 360),
-        _UnpaidOrder('MI-300871', 'كريم منصور', 720),
-        _UnpaidOrder('MI-554019', 'هبة فؤاد', 240),
-      ]);
     }
     _load();
     // Screenshots of finished weeks aren't needed any more; free the space.
@@ -94,12 +73,9 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
       setState(() {
         // A reload replaces the real rows nobody has acted on yet; decided ones stay as a log.
         _transfers.removeWhere((t) => t.orderId != null && t.decision == null);
-        _unpaid.removeWhere((o) => o.orderId != null && o.recordedBy == null);
         // Real orders first, newest on top.
         for (final o in orders.reversed) {
-          if (o.status == OrderStatus.pendingPayment) {
-            _unpaid.insert(0, _UnpaidOrder(o.referenceCode, o.studentName, o.total, orderId: o.orderId, days: o.days));
-          } else if (o.transfer case final t?) {
+          if (o.transfer case final t?) {
             _transfers.insert(
               0,
               _Transfer(
@@ -140,34 +116,7 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
     }
   }
 
-  @override
-  void dispose() {
-    _code.dispose();
-    super.dispose();
-  }
-
   String get _me => ref.read(currentStaffProvider)?.name ?? '';
-
-  _UnpaidOrder? get _match {
-    final code = _code.text.trim().toUpperCase();
-    if (code.isEmpty) return null;
-    final full = code.startsWith('MI-') ? code : 'MI-$code';
-    return _unpaid.where((o) => o.code == full && o.recordedBy == null).firstOrNull;
-  }
-
-  Future<void> _recordCash(_UnpaidOrder order) async {
-    if (order.orderId case final id? when !await _run(() => _repo.staffRecordCash(id, order.amount))) return;
-    if (!mounted) return;
-    setState(() {
-      order
-        ..recordedBy = _me
-        ..recordedAt = ref.read(clockProvider)();
-      _code.clear();
-      _codeError = null;
-    });
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('اتسجّل ${egp(order.amount)} كاش — ${order.student}')));
-  }
 
   Future<void> _reject(_Transfer t) async {
     final reason = await showDialog<String>(context: context, builder: (_) => const _RejectDialog());
@@ -256,8 +205,6 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
     ref.listen(liveChangesProvider, (_, _) => _load());
     final text = Theme.of(context).textTheme;
     final pending = _transfers.where((r) => r.decision == null).length;
-    final match = _match;
-    final recorded = _unpaid.where((o) => o.recordedBy != null).toList();
 
     return Scaffold(
       appBar: AppBar(title: Text('الدفع — ${arabicDigits(pending)} تحويل محتاج مراجعة')),
@@ -266,68 +213,6 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
         children: [
           if (_loading) const LinearProgressIndicator(),
           if (_loadError case final e?) Text(e, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          Text('تسجيل كاش', style: text.titleLarge),
-          const SizedBox(height: 4),
-          const Text('الطالب يقولك كود الحجز. سجّل المبلغ بعد ما تستلمه بس — الحجز بيتأكد فورًا.'),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextField(
-                    key: const Key('cash-code'),
-                    controller: _code,
-                    textDirection: TextDirection.ltr,
-                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9A-Za-z-]'))],
-                    decoration: InputDecoration(
-                      labelText: 'كود الحجز',
-                      hintText: 'الكود اللي مع الطالب',
-                      errorText: _codeError,
-                    ),
-                    onChanged: (_) => setState(() => _codeError = null),
-                    onSubmitted: (_) =>
-                        setState(() => _codeError = _match == null ? 'مفيش حجز مستني دفع بالكود ده.' : null),
-                  ),
-                  if (match != null) ...[
-                    const SizedBox(height: 12),
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 12,
-                      runSpacing: 8,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text('${match.student} · ${match.code}', style: text.titleMedium),
-                            if (match.days > 0) _DaysLine(days: match.days, amount: match.amount),
-                          ],
-                        ),
-                        FilledButton.icon(
-                          key: const Key('record-cash'),
-                          icon: const Icon(Icons.payments_outlined),
-                          onPressed: () => _recordCash(match),
-                          label: Text('استلمت ${egp(match.amount)}'),
-                        ),
-                      ],
-                    ),
-                  ],
-                  if (recorded.isNotEmpty) ...[
-                    const Divider(height: 28),
-                    for (final o in recorded)
-                      Text(
-                        '✓ ${egp(o.amount)} — ${o.student} (${o.code}) · سجّله ${o.recordedBy}',
-                        style: text.bodySmall,
-                      ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 28),
           Text('تحويلات InstaPay والمحافظ', style: text.titleLarge),
           const SizedBox(height: 4),
           const Text(

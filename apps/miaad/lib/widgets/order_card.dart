@@ -58,13 +58,7 @@ class OrderCard extends StatelessWidget {
                 style: text.bodySmall,
               ),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  Text(egp(order.total), style: text.titleMedium),
-                  const Spacer(),
-                  Text(order.referenceCode, style: text.bodySmall),
-                ],
-              ),
+              Text(egp(order.total), style: text.titleMedium),
             ],
           ),
         ),

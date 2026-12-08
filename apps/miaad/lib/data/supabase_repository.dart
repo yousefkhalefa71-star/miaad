@@ -247,10 +247,6 @@ class SupabaseBookingRepository implements BookingRepository {
     return [for (final r in rows) staffOrderFromRow(r)];
   });
 
-  @override
-  Future<void> staffRecordCash(String orderId, num amount) =>
-      _guard(() => _db.rpc<dynamic>('record_cash_payment', params: {'p_order': orderId, 'p_amount': amount}));
-
   Future<String> _submittedPayment(String orderId) async {
     final row = await _db.from('payments').select('id').eq('order_id', orderId).eq('status', 'submitted').maybeSingle();
     if (row == null) throw const RepositoryException('payment_not_found');

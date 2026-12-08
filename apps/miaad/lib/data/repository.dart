@@ -49,11 +49,9 @@ abstract interface class BookingRepository {
 
   // Staff only: the database refuses these for anyone not in the staff table.
 
-  /// Orders waiting for cash or for a transfer check, oldest first.
+  /// Orders waiting for payment or for a transfer check, oldest first.
   Future<List<StaffOrder>> staffOrdersAwaitingPayment();
 
-  /// Cash handed over in person; [amount] must equal the order total.
-  Future<void> staffRecordCash(String orderId, num amount);
   Future<void> staffConfirmTransfer(String orderId);
 
   /// The student sees [reason] and is asked to pay again.
@@ -287,14 +285,6 @@ class DemoBookingRepository implements BookingRepository {
     final i = _orders.indexWhere((o) => o.id == orderId);
     if (i < 0) throw const RepositoryException('order_not_found');
     return i;
-  }
-
-  @override
-  Future<void> staffRecordCash(String orderId, num amount) async {
-    final i = _staffIndex(orderId);
-    if (_orders[i].status != OrderStatus.pendingPayment) throw const RepositoryException('order_not_awaiting_payment');
-    if (amount != _orders[i].total) throw const RepositoryException('amount_mismatch');
-    _orders[i] = _orders[i].copyWith(status: OrderStatus.paid);
   }
 
   @override

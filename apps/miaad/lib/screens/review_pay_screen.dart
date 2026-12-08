@@ -30,7 +30,7 @@ class ReviewPayScreen extends ConsumerStatefulWidget {
 
 class _ReviewPayScreenState extends ConsumerState<ReviewPayScreen> {
   Uint8List? _proof;
-  var _method = PaymentMethod.cash;
+  var _method = PaymentMethod.instapay;
   var _sending = false;
 
   String _slotLabel(String id) {
@@ -50,11 +50,10 @@ class _ReviewPayScreenState extends ConsumerState<ReviewPayScreen> {
     final days = operatingDays(order.weekStart);
 
     final payable = order.status == OrderStatus.pendingPayment;
-    final needsProof = payable && _method != PaymentMethod.cash;
 
     return Scaffold(
       appBar: AppBar(title: const Text('حجز الأسبوع والدفع')),
-      bottomNavigationBar: needsProof
+      bottomNavigationBar: payable
           ? SafeArea(
               child: Center(
                 heightFactor: 1,
@@ -126,14 +125,6 @@ class _ReviewPayScreenState extends ConsumerState<ReviewPayScreen> {
                         Text(egp(order.total), style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Text('كود الحجز ', style: text.bodySmall),
-                        Text(order.referenceCode, style: text.titleSmall),
-                        _CopyButton(order.referenceCode),
-                      ],
-                    ),
                   ],
                 ),
               ),
@@ -179,7 +170,6 @@ class _ReviewPayScreenState extends ConsumerState<ReviewPayScreen> {
   }
 
   List<Widget> _paySteps(WeekOrder order, TextTheme text) {
-    final cash = _method == PaymentMethod.cash;
     Widget method(PaymentMethod m, IconData icon, String label) {
       final on = _method == m;
       return Expanded(
@@ -212,41 +202,25 @@ class _ReviewPayScreenState extends ConsumerState<ReviewPayScreen> {
       _Step(n: 1, title: 'اختار طريقة الدفع'),
       Row(
         children: [
-          method(PaymentMethod.cash, Icons.payments_outlined, 'كاش'),
-          const SizedBox(width: 8),
           method(PaymentMethod.instapay, Icons.account_balance_outlined, 'InstaPay'),
           const SizedBox(width: 8),
           method(PaymentMethod.wallet, Icons.phone_android, 'محفظة'),
         ],
       ),
       const SizedBox(height: 20),
-      _Step(n: 2, title: cash ? 'ادفع ${egp(order.total)} كاش' : 'حوّل ${egp(order.total)}'),
-      if (cash)
-        Panel(
-          child: Text(
-            'ادفع لـ${AppConfig.cashCollector} قبل ${arabicCutoff(order.payBy)}، وقوله كود الحجز '
-            '${order.referenceCode}. الحجز هيتأكد أول ما يسجّل الفلوس، وهيوصلك إشعار.',
-            key: const Key('cash-instructions'),
-            style: text.bodyMedium?.copyWith(height: 1.5),
-          ),
-        )
-      else ...[
-        _CopyRow(label: 'المبلغ', value: '${order.total}', shown: egp(order.total)),
-        const SizedBox(height: 8),
-        _CopyRow(
-          key: const Key('pay-destination'),
-          label: _method == PaymentMethod.instapay ? 'على عنوان InstaPay' : 'على رقم المحفظة',
-          value: _method == PaymentMethod.instapay ? AppConfig.instapayAddress : AppConfig.walletNumber,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'اكتب كود الحجز ${order.referenceCode} في ملاحظة التحويل، وحوّل قبل ${arabicCutoff(order.payBy)}.',
-          style: text.bodySmall,
-        ),
-        const SizedBox(height: 20),
-        _Step(n: 3, title: 'ارفع صورة التحويل'),
-        _ProofBox(proof: _proof, onTap: _sending ? null : _pick),
-      ],
+      _Step(n: 2, title: 'حوّل ${egp(order.total)}'),
+      _CopyRow(label: 'المبلغ', value: '${order.total}', shown: egp(order.total)),
+      const SizedBox(height: 8),
+      _CopyRow(
+        key: const Key('pay-destination'),
+        label: _method == PaymentMethod.instapay ? 'على عنوان InstaPay' : 'على رقم المحفظة',
+        value: _method == PaymentMethod.instapay ? AppConfig.instapayAddress : AppConfig.walletNumber,
+      ),
+      const SizedBox(height: 8),
+      Text('حوّل قبل ${arabicCutoff(order.payBy)}، قبل ما الأسبوع يبدأ.', style: text.bodySmall),
+      const SizedBox(height: 20),
+      _Step(n: 3, title: 'ارفع صورة التحويل'),
+      _ProofBox(proof: _proof, onTap: _sending ? null : _pick),
     ];
   }
 
