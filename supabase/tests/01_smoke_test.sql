@@ -93,6 +93,10 @@ insert into storage.objects (bucket_id, name)
 select 'payment-proofs', '11111111-1111-1111-1111-111111111111/' || id || '/1.jpg' from t_xfer;
 select status from public.submit_payment((select id from t_xfer), 'wallet',
   '11111111-1111-1111-1111-111111111111/' || (select id from t_xfer) || '/1.jpg');
+insert into storage.objects (bucket_id, name)
+select 'payment-proofs', '11111111-1111-1111-1111-111111111111/' || id || '/1.jpg' from t_cash;
+select status from public.submit_payment((select id from t_cash), 'instapay',
+  '11111111-1111-1111-1111-111111111111/' || (select id from t_cash) || '/1.jpg');
 
 select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false);
 -- What the app's staffOrdersAwaitingPayment select sees through RLS.
@@ -104,13 +108,10 @@ select o.status, pr.full_name, p.method, p.proof_path is not null as has_proof
  order by o.created_at;
 
 do $$ begin
-  perform public.record_cash_payment((select id from t_cash), 1);
-  raise exception 'BUG: wrong cash amount accepted';
-exception when others then
-  if sqlerrm like 'BUG%' then raise; end if;
-  raise notice 'ok: wrong amount refused (%)', sqlerrm;
+  if to_regprocedure('public.record_cash_payment(uuid, numeric)') is not null then raise exception 'BUG: cash still possible'; end if;
+  raise notice 'ok: no cash payments';
 end $$;
-select status from public.record_cash_payment((select id from t_cash), (select total_amount from t_cash));
+select status from public.confirm_payment((select id from public.payments where order_id = (select id from t_cash) and status = 'submitted'));
 select status, rejection_reason from public.reject_payment(
   (select id from public.payments where order_id = (select id from t_xfer) and status = 'submitted'),
   'المبلغ ناقص');
@@ -234,6 +235,15 @@ do $$ begin
   if not exists (select 1 from public.audit_log where table_name = 'zones') then raise exception 'BUG: no audit'; end if;
   raise notice 'ok: pickup points saved';
 end $$;
+-- A booked stop that was already hidden (left from an older list) doesn't block saving.
+update public.stops set is_active = false where id = (select stop from t_ctx);
+set role authenticated;
+select public.save_pickup_points((
+  select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'departure', to_char(z.departure_time, 'HH24:MI'),
+                   'is_start', z.sort_order = 1) order by z.sort_order)
+    from public.stops s join public.zones z on z.id = s.zone_id where s.is_active and z.is_active));
+reset role;
+do $$ begin raise notice 'ok: hidden booked stop ignored'; end $$;
 
 -- ===== real values, no placeholders =====
 do $$ begin

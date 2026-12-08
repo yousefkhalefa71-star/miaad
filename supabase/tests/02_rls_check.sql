@@ -63,12 +63,6 @@ begin
   end;
 
   begin
-    perform public.record_cash_payment(gen_random_uuid(), 120);
-    raise exception 'ثغرة: الطالب سجّل كاش';
-  exception when others then
-    if sqlerrm like 'ثغرة%' then raise; end if;
-  end;
-  begin
     perform public.confirm_payment(gen_random_uuid());
     raise exception 'ثغرة: الطالب أكّد دفع';
   exception when others then

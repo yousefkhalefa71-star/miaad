@@ -260,8 +260,8 @@ class DemoBookingRepository implements BookingRepository {
   }
 
   // -------------------------------------------------------------------------
-  // Staff side of the demo (the database does these with confirm_payment,
-  // reject_payment and record_cash_payment).
+  // Staff side of the demo (the database does these with confirm_payment
+  // and reject_payment).
   // -------------------------------------------------------------------------
 
   @override

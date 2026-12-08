@@ -46,3 +46,6 @@ create function storage.foldername(name text) returns text[] language sql immuta
 $$;
 grant usage on schema storage to authenticated;
 grant select, insert, delete on storage.objects to authenticated;
+
+-- Supabase creates this publication; Realtime streams the tables added to it.
+create publication supabase_realtime;

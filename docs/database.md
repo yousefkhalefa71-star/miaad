@@ -19,8 +19,8 @@ create_order  →  pending_payment ──submit_payment──▶ payment_submitt
                        │  ▲                                  │
                        │  └────────── reject_payment ────────┘ (قبل المهلة)
                        └── المهلة عدّت ──▶ cancelled (cancel_unpaid_orders)
-record_cash_payment: pending_payment ──▶ paid
 ```
+- **الدفع تحويل بس** (InstaPay أو محفظة) بصورة التحويل، مفيش كاش.
 - **المهلة (`pay_by`)**: الحجز العادي = قفل الخميس ٢٣:٣٠؛ الحجز المتأخر = ٢٠:٠٠ قبل أقرب يوم فيه.
 - **الحجز المتأخر** ياخد كرسي فاضي في عربيات اتخططت فعلًا للمنطقة، والسعر + الزيادة.
 - **الإلغاء** قبل القفل بس؛ اليوم المدفوع يتحول لاسترداد "حسب السياسة" يقدر المساعد يصرفه. الاستثناءات تحتاج موافقة مالك.
@@ -29,7 +29,7 @@ record_cash_payment: pending_payment ──▶ paid
 ## الدوال (RPC)
 - **الطالب:** `register_profile`، `create_order`، `submit_payment`، `cancel_booking`، `my_trips_today`
 - **الكابتن:** `mark_attendance`، `trip_event` (اتحركنا/وصلنا)، `report_trip_issue`
-- **الموظفين:** `confirm_payment`، `reject_payment`، `record_cash_payment`، `mark_refund_paid`، `request_exception_refund`، `approve_refund` (مالك)، `set_student_status`
+- **الموظفين:** `confirm_payment`، `reject_payment`، `mark_refund_paid`، `request_exception_refund`، `approve_refund` (مالك)، `set_student_status`
 - **المجدول:** `private.cancel_unpaid_orders` — يتشغل كل ١٠ دقايق بـpg_cron ❓ (يتفعّل من لوحة Supabase).
 
 ## لسه ماتعملش (المرحلة ٢)
