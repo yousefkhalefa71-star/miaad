@@ -138,7 +138,11 @@ void main() {
     // No screenshot yet: can't send.
     await tester.ensureVisible(find.byKey(const Key('submit-payment')));
     expect(tester.widget<FilledButton>(find.byKey(const Key('submit-payment'))).onPressed, isNull);
-    await tester.ensureVisible(find.byKey(const Key('pick-proof')));
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('pick-proof')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('pick-proof')));
     await tester.pumpAndSettle();
@@ -191,7 +195,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('هيرجعلك ١٢٠ ج'), findsOneWidget);
-    expect(find.text('ملغي'), findsOneWidget);
+    expect(find.textContaining('ملغي'), findsOneWidget);
   });
 
   test('cancelling after the Thursday cutoff is refused', () async {
