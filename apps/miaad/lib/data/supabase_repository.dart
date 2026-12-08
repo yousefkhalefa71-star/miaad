@@ -81,6 +81,20 @@ class SupabaseBookingRepository implements BookingRepository {
   }
 
   /// Turns Postgres / auth errors into the shared error codes.
+  /// Every row: the server sends at most 1000 per request, so ask page by page.
+  /// [page] must give a fresh query with a stable order for the rows [from]..[to].
+  static Future<List<Map<String, dynamic>>> _all(
+    PostgrestTransformBuilder<List<Map<String, dynamic>>> Function(int from, int to) page,
+  ) async {
+    const size = 1000;
+    final rows = <Map<String, dynamic>>[];
+    while (true) {
+      final batch = await page(rows.length, rows.length + size - 1);
+      rows.addAll(batch);
+      if (batch.length < size) return rows;
+    }
+  }
+
   Future<T> _guard<T>(Future<T> Function() call) async {
     try {
       return await call();
@@ -239,11 +253,15 @@ class SupabaseBookingRepository implements BookingRepository {
 
   @override
   Future<List<StaffOrder>> staffOrdersAwaitingPayment() => _guard(() async {
-    final rows = await _db
-        .from('orders')
-        .select(staffOrderSelect)
-        .inFilter('status', ['pending_payment', 'payment_submitted'])
-        .order('created_at');
+    final rows = await _all(
+      (from, to) => _db
+          .from('orders')
+          .select(staffOrderSelect)
+          .inFilter('status', ['pending_payment', 'payment_submitted'])
+          .order('created_at')
+          .order('id')
+          .range(from, to),
+    );
     return [for (final r in rows) staffOrderFromRow(r)];
   });
 
@@ -339,8 +357,13 @@ class SupabaseBookingRepository implements BookingRepository {
   @override
   Future<List<StudentMessage>> staffMessages() => _guard(() async {
     const who = 'profiles(full_name, phone)';
-    final complaints = await _db.from('complaints').select('id, body, resolution, created_at, $who');
-    final requests = await _db.from('route_requests').select('id, destination, area, created_at, $who');
+    final complaints = await _all(
+      (from, to) => _db.from('complaints').select('id, body, resolution, created_at, $who').order('id').range(from, to),
+    );
+    final requests = await _all(
+      (from, to) =>
+          _db.from('route_requests').select('id, destination, area, created_at, $who').order('id').range(from, to),
+    );
     StudentMessage msg(Map<String, dynamic> r, {required bool complaint, required String text}) => StudentMessage(
       id: r['id'] as String,
       isComplaint: complaint,
@@ -389,9 +412,11 @@ class SupabaseBookingRepository implements BookingRepository {
 
   /// Refunds newest first; only those on orders of [weekStart] when given.
   Future<List<Refund>> staffRefunds({DateTime? weekStart}) => _guard(() async {
-    var query = _db.from('refunds').select(refundSelect);
-    if (weekStart != null) query = query.eq('orders.week_start', formatDate(weekStart));
-    final rows = await query.order('created_at', ascending: false);
+    final rows = await _all((from, to) {
+      var query = _db.from('refunds').select(refundSelect);
+      if (weekStart != null) query = query.eq('orders.week_start', formatDate(weekStart));
+      return query.order('created_at', ascending: false).order('id').range(from, to);
+    });
     final roles = await _staffRoles();
     return [for (final r in rows) refundFromRow(r, roles: roles)];
   });
@@ -568,26 +593,34 @@ class SupabaseBookingRepository implements BookingRepository {
         .order('sort_order');
     final zones = [for (final r in zoneRows) zoneFromRow(r)];
 
-    final bookingRows = await _db
-        .from('bookings')
-        .select(weekBookingSelect)
-        .eq('route_id', route)
-        .eq('status', 'active')
-        .eq('orders.status', 'paid')
-        .gte('service_date', formatDate(days.first))
-        .lte('service_date', formatDate(days.last));
+    final bookingRows = await _all(
+      (from, to) => _db
+          .from('bookings')
+          .select(weekBookingSelect)
+          .eq('route_id', route)
+          .eq('status', 'active')
+          .eq('orders.status', 'paid')
+          .gte('service_date', formatDate(days.first))
+          .lte('service_date', formatDate(days.last))
+          .order('id')
+          .range(from, to),
+    );
     final bookings = [for (final r in bookingRows) adminBookingFromRow(r, zones)];
     // A zone switched off after students booked it still needs vehicles.
     for (final b in bookings) {
       if (!zones.any((z) => z.name == b.zone.name)) zones.add(b.zone);
     }
 
-    final paymentRows = await _db
-        .from('payments')
-        .select('method, amount, orders!inner(week_start, route_id)')
-        .eq('status', 'confirmed')
-        .eq('orders.week_start', formatDate(weekStart))
-        .eq('orders.route_id', route);
+    final paymentRows = await _all(
+      (from, to) => _db
+          .from('payments')
+          .select('id, method, amount, orders!inner(week_start, route_id)')
+          .eq('status', 'confirmed')
+          .eq('orders.week_start', formatDate(weekStart))
+          .eq('orders.route_id', route)
+          .order('id')
+          .range(from, to),
+    );
     final collected = <PaymentMethod, num>{};
     for (final p in paymentRows) {
       final method = PaymentMethod.values.firstWhere((m) => m.wire == p['method']);

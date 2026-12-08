@@ -1,6 +1,7 @@
-import 'dart:convert';
+import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:miaad_core/miaad_core.dart';
@@ -123,10 +124,20 @@ final ordersProvider = AsyncNotifierProvider<OrdersNotifier, List<WeekOrder>>(Or
 // In-app messages (the bell)
 // ---------------------------------------------------------------------------
 
-/// Counts messages arriving while the app is open, so the bell and the orders reload.
+/// Ticks when a message arrives while the app is open, and when the student comes back
+/// to the app, so the bell and the orders reload. Coming back matters when the live
+/// connection is full (the free plan allows about 200 at once) or was dropped.
 final notificationTickProvider = StreamProvider<int>((ref) {
   var n = 0;
-  return ref.watch(repositoryProvider).notificationChanges().map((_) => ++n);
+  final out = StreamController<int>();
+  final live = ref.watch(repositoryProvider).notificationChanges().listen((_) => out.add(++n), onError: (_) {});
+  final life = AppLifecycleListener(onResume: () => out.add(++n));
+  ref.onDispose(() {
+    live.cancel();
+    life.dispose();
+    out.close();
+  });
+  return out.stream;
 });
 
 final notificationsProvider = FutureProvider<List<AppNotification>>((ref) {
@@ -141,8 +152,9 @@ final notificationsProvider = FutureProvider<List<AppNotification>>((ref) {
 final newAndroidVersionProvider = FutureProvider<bool>((ref) async {
   if (AppConfig.androidBuild == 0) return false;
   try {
-    final res = await http.get(Uri.parse(AppConfig.latestReleaseApi)).timeout(const Duration(seconds: 10));
-    final tag = (jsonDecode(res.body) as Map<String, dynamic>)['tag_name'] as String? ?? '';
+    final req = http.Request('GET', Uri.parse(AppConfig.latestReleasePage))..followRedirects = false;
+    final res = await req.send().timeout(const Duration(seconds: 10));
+    final tag = res.headers['location']?.split('/').last ?? '';
     return (int.tryParse(tag.replaceFirst('android-', '')) ?? 0) > AppConfig.androidBuild;
   } catch (_) {
     return false;

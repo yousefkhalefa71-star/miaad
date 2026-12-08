@@ -30,7 +30,8 @@ abstract final class AppConfig {
 
   /// Always the newest Android app; its release tag is "android-BUILD".
   static const apkUrl = 'https://github.com/yousefkhalefa71-star/miaad/releases/latest/download/miaad.apk';
-  static const latestReleaseApi = 'https://api.github.com/repos/yousefkhalefa71-star/miaad/releases/latest';
+  /// Redirects to ".../releases/tag/android-BUILD" (no API rate limit, unlike api.github.com).
+  static const latestReleasePage = 'https://github.com/yousefkhalefa71-star/miaad/releases/latest';
 
   static bool get hasSupabase => supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
 }

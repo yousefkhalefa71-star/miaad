@@ -30,44 +30,48 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('الإشعارات')),
       body: switch (ref.watch(notificationsProvider)) {
-        AsyncData(value: final list) => ListView.separated(
-          padding: const EdgeInsets.all(16),
-          itemCount: list.length + 1,
-          separatorBuilder: (_, _) => const SizedBox(height: 8),
-          itemBuilder: (_, i) {
-            if (i == 0) {
-              return Column(
-                children: [
-                  const PushBanner(explain: true),
-                  if (list.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 48),
-                      child: Text('مفيش إشعارات لسه', style: TextStyle(color: MiaadColors.muted)),
-                    ),
-                ],
-              );
-            }
-            final n = list[i - 1];
-            return Panel(
-              color: n.read ? null : MiaadColors.infoBg,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(child: Text(n.title, style: text.titleSmall)),
-                      Text(
-                        '${arabicDayMonth(n.createdAt)} · ${arabicClock('${n.createdAt.hour.toString().padLeft(2, '0')}:${n.createdAt.minute.toString().padLeft(2, '0')}')}',
-                        style: text.bodySmall,
+        AsyncData(value: final list) => RefreshIndicator(
+          onRefresh: () => ref.refresh(notificationsProvider.future),
+          child: ListView.separated(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            itemCount: list.length + 1,
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            itemBuilder: (_, i) {
+              if (i == 0) {
+                return Column(
+                  children: [
+                    const PushBanner(explain: true),
+                    if (list.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 48),
+                        child: Text('مفيش إشعارات لسه', style: TextStyle(color: MiaadColors.muted)),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(n.body),
-                ],
-              ),
-            );
-          },
+                  ],
+                );
+              }
+              final n = list[i - 1];
+              return Panel(
+                color: n.read ? null : MiaadColors.infoBg,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text(n.title, style: text.titleSmall)),
+                        Text(
+                          '${arabicDayMonth(n.createdAt)} · ${arabicClock('${n.createdAt.hour.toString().padLeft(2, '0')}:${n.createdAt.minute.toString().padLeft(2, '0')}')}',
+                          style: text.bodySmall,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(n.body),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
         AsyncError() => const Center(child: Text('مقدرناش نجيب الإشعارات، جرّب تاني')),
         _ => const Center(child: CircularProgressIndicator()),

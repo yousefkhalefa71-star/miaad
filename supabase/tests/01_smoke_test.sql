@@ -126,6 +126,11 @@ do $$ begin
   if private.arabic_clock('23:30') <> '١١:٣٠ م' or private.arabic_clock('08:05') <> '٨:٠٥ ص' then raise exception 'BUG: clock'; end if;
   if private.weekly_reminder((date '2027-02-04' + time '20:00') at time zone 'Africa/Cairo') <> 0 then raise exception 'BUG: reminder at 20:00'; end if;
   if private.weekly_reminder((date '2027-02-05' + time '21:00') at time zone 'Africa/Cairo') <> 0 then raise exception 'BUG: reminder on Friday'; end if;
+  -- Wednesday 21:00: only students who booked and haven't paid hear about it.
+  if private.weekly_reminder(((select week_start from t_xfer) - 3 + time '21:00') at time zone 'Africa/Cairo') = 0
+    then raise exception 'BUG: no Wednesday reminder'; end if;
+  if exists (select 1 from public.notifications where kind = 'reminder' and title not like 'ادفع%')
+    then raise exception 'BUG: Wednesday reminder to students without a booking'; end if;
   -- 21:00 on the Thursday before a week with an unpaid order: reminders go out, once.
   if private.weekly_reminder(((select week_start from t_xfer) - 2 + time '21:00') at time zone 'Africa/Cairo') = 0
     then raise exception 'BUG: no reminder'; end if;
@@ -134,6 +139,33 @@ do $$ begin
   if private.weekly_reminder(((select week_start from t_xfer) - 2 + time '21:00') at time zone 'Africa/Cairo') <> 0
     then raise exception 'BUG: reminder sent twice'; end if;
   raise notice 'ok: notifications';
+end $$;
+-- A transfer rejected after the deadline leaves two hours to send a new one.
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+create temp table t_grace as
+select o.* from t_ctx c, public.create_order(c.route, c.week_start + 28, jsonb_build_array(
+  jsonb_build_object('date', c.week_start + 28, 'stop_id', c.stop, 'return_slot_id', c.slot))) o;
+insert into storage.objects (bucket_id, name)
+select 'payment-proofs', '11111111-1111-1111-1111-111111111111/' || id || '/1.jpg' from t_grace;
+select status from public.submit_payment((select id from t_grace), 'wallet',
+  '11111111-1111-1111-1111-111111111111/' || (select id from t_grace) || '/1.jpg');
+reset role;
+update public.orders set pay_by = now() - interval '1 minute' where id = (select id from t_grace);
+set role authenticated;
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false);
+select status from public.reject_payment(
+  (select id from public.payments where order_id = (select id from t_grace) and status = 'submitted'), 'الصورة مش واضحة');
+reset role;
+do $$ begin
+  if (select status from public.orders where id = (select id from t_grace)) <> 'pending_payment'
+     or (select pay_by from public.orders where id = (select id from t_grace)) not between now() + interval '119 minutes' and now() + interval '2 hours'
+    then raise exception 'BUG: no grace after a late rejection'; end if;
+  if private.cancel_unpaid_orders() <> 0 and (select status from public.orders where id = (select id from t_grace)) = 'cancelled'
+    then raise exception 'BUG: cancelled during the grace'; end if;
+  if not exists (select 1 from public.notifications where kind = 'payment_rejected' and body like '%مش واضحة%' and body not like '%القفل%')
+    then raise exception 'BUG: rejection message without the new time'; end if;
+  raise notice 'ok: grace after a late rejection';
 end $$;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
