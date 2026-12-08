@@ -41,6 +41,13 @@ begin
   if n > 0 then raise exception 'ثغرة: الطالب شايف خطة العربيات'; end if;
   select count(*) into n from public.audit_log;
   if n > 0 then raise exception 'ثغرة: الطالب شايف سجل العمليات'; end if;
+  select count(*) into n from public.notifications where student_id <> v_me;
+  if n > 0 then raise exception 'ثغرة: الطالب شايف إشعارات طلاب تانيين'; end if;
+  begin
+    insert into public.notifications (student_id, kind, title, body) values (v_me, 'x', 'x', 'x');
+    raise exception 'ثغرة: الطالب كتب إشعار';
+  exception when insufficient_privilege then null;
+  end;
 
   begin
     insert into public.price_rules (route_id, price_per_day, effective_from)

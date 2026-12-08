@@ -118,6 +118,31 @@ select status, rejection_reason from public.reject_payment(
 select (select status from public.orders where id = (select id from t_cash)) as cash_order,
        (select status from public.orders where id = (select id from t_xfer)) as rejected_order;
 reset role;
+do $$ begin
+  if not exists (select 1 from public.notifications where student_id = '11111111-1111-1111-1111-111111111111' and kind = 'paid')
+    then raise exception 'BUG: no paid notification'; end if;
+  if not exists (select 1 from public.notifications where kind = 'payment_rejected' and body like '%المبلغ ناقص%')
+    then raise exception 'BUG: no rejection notification'; end if;
+  if private.arabic_clock('23:30') <> '١١:٣٠ م' or private.arabic_clock('08:05') <> '٨:٠٥ ص' then raise exception 'BUG: clock'; end if;
+  if private.weekly_reminder((date '2027-02-04' + time '20:00') at time zone 'Africa/Cairo') <> 0 then raise exception 'BUG: reminder at 20:00'; end if;
+  if private.weekly_reminder((date '2027-02-05' + time '21:00') at time zone 'Africa/Cairo') <> 0 then raise exception 'BUG: reminder on Friday'; end if;
+  -- 21:00 on the Thursday before a week with an unpaid order: reminders go out, once.
+  if private.weekly_reminder(((select week_start from t_xfer) - 2 + time '21:00') at time zone 'Africa/Cairo') = 0
+    then raise exception 'BUG: no reminder'; end if;
+  if not exists (select 1 from public.notifications where kind = 'reminder' and title like 'ادفع%')
+    then raise exception 'BUG: unpaid student not reminded'; end if;
+  if private.weekly_reminder(((select week_start from t_xfer) - 2 + time '21:00') at time zone 'Africa/Cairo') <> 0
+    then raise exception 'BUG: reminder sent twice'; end if;
+  raise notice 'ok: notifications';
+end $$;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+select public.mark_notifications_read();
+do $$ begin
+  if exists (select 1 from public.notifications where read_at is null) then raise exception 'BUG: still unread'; end if;
+  raise notice 'ok: notifications read';
+end $$;
+reset role;
 
 -- ===== exception refunds are capped at what was paid =====
 set role authenticated;

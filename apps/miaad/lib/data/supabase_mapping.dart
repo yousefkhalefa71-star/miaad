@@ -97,6 +97,14 @@ const orderSelect =
     'refunds(amount, status)';
 
 /// Staff payments page: the order, who made it, and any transfer to check.
+AppNotification notificationFromRow(Row r) => AppNotification(
+  id: r['id'] as String,
+  title: r['title'] as String,
+  body: r['body'] as String,
+  createdAt: DateTime.parse(r['created_at'] as String).toLocal(),
+  read: r['read_at'] != null,
+);
+
 const staffOrderSelect =
     'id, reference_code, total_amount, status, created_at, '
     'profiles(full_name), payments(method, transaction_ref, proof_path, status), bookings(status)';

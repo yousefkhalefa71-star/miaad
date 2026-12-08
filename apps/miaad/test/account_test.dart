@@ -52,7 +52,7 @@ void main() {
     await tapKey(tester, 'send');
 
     await tapKey(tester, 'privacy');
-    expect(find.text('بنجمع إيه'), findsOneWidget);
+    expect(find.text('بناخد منك إيه'), findsOneWidget);
     await tester.tap(find.byTooltip('رجوع'));
     await tester.pumpAndSettle();
 

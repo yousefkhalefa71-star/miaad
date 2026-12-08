@@ -92,7 +92,10 @@ class OrdersNotifier extends AsyncNotifier<List<WeekOrder>> {
   BookingRepository get _repo => ref.read(repositoryProvider);
 
   @override
-  Future<List<WeekOrder>> build() => ref.watch(repositoryProvider).orders();
+  Future<List<WeekOrder>> build() {
+    ref.watch(notificationTickProvider); // a confirmed or rejected payment changes the order
+    return ref.watch(repositoryProvider).orders();
+  }
 
   Future<T> _mutate<T>(Future<T> Function() action) async {
     final result = await action();
@@ -112,6 +115,27 @@ class OrdersNotifier extends AsyncNotifier<List<WeekOrder>> {
 
 final ordersProvider = AsyncNotifierProvider<OrdersNotifier, List<WeekOrder>>(OrdersNotifier.new);
 
+// ---------------------------------------------------------------------------
+// In-app messages (the bell)
+// ---------------------------------------------------------------------------
+
+/// Counts messages arriving while the app is open, so the bell and the orders reload.
+final notificationTickProvider = StreamProvider<int>((ref) {
+  var n = 0;
+  return ref.watch(repositoryProvider).notificationChanges().map((_) => ++n);
+});
+
+final notificationsProvider = FutureProvider<List<AppNotification>>((ref) {
+  ref.watch(notificationTickProvider);
+  final repo = ref.watch(repositoryProvider);
+  if (ref.watch(authProvider).stage != AuthStage.ready) return const [];
+  return repo.notifications();
+});
+
+final unreadNotificationsProvider = Provider<int>(
+  (ref) => (ref.watch(notificationsProvider).value ?? const []).where((n) => !n.read).length,
+);
+
 /// The week the student should book now.
 final bookableWeekProvider = Provider<DateTime>((ref) => bookableWeek(ref.watch(clockProvider)()));
 
@@ -127,7 +151,10 @@ final weekOrdersProvider = Provider<List<WeekOrder>>((ref) {
 
 /// Days of this week already booked, which can't be booked twice.
 final bookedDaysProvider = Provider<Set<DateTime>>(
-  (ref) => {for (final o in ref.watch(weekOrdersProvider)) for (final d in o.days) d.date},
+  (ref) => {
+    for (final o in ref.watch(weekOrdersProvider))
+      for (final d in o.days) d.date,
+  },
 );
 
 /// Most recent order with at least one active day, for "same days as last week".

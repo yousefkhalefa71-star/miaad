@@ -85,6 +85,22 @@ class WeekOrder {
       );
 }
 
+/// A message to the student inside the app (the bell on the home page).
+class AppNotification {
+  const AppNotification({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.createdAt,
+    this.read = false,
+  });
+  final String id;
+  final String title;
+  final String body;
+  final DateTime createdAt;
+  final bool read;
+}
+
 class StudentProfile {
   const StudentProfile({required this.fullName, required this.phone, required this.university});
   final String fullName;

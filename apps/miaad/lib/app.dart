@@ -12,6 +12,7 @@ import 'screens/booking_done_screen.dart';
 import 'screens/trip_details_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/my_bookings_screen.dart';
+import 'screens/notifications_screen.dart';
 import 'screens/review_pay_screen.dart';
 import 'screens/sign_in_screens.dart';
 
@@ -30,7 +31,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final stage = ref.read(authProvider).stage;
       final path = state.matchedLocation;
-      if (path == '/privacy') return null;  // linked from the sign-up consent too
+      if (path == '/privacy') return null; // linked from the sign-up consent too
       return switch (stage) {
         AuthStage.signedOut => _signInPaths.contains(path) ? null : '/welcome',
         AuthStage.staff => path == '/admin' ? null : '/admin',
@@ -43,6 +44,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/signup', pageBuilder: (context, state) => _page(state, const SignUpScreen())),
       GoRoute(path: '/register', pageBuilder: (context, state) => _page(state, const RegisterScreen())),
       GoRoute(path: '/privacy', pageBuilder: (context, state) => _page(state, const PrivacyScreen())),
+      GoRoute(path: '/notifications', pageBuilder: (context, state) => _page(state, const NotificationsScreen())),
       GoRoute(path: '/admin', pageBuilder: (context, state) => _page(state, const AdminShell())),
       GoRoute(
         path: '/done/:orderId',
@@ -98,7 +100,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                 pageBuilder: (context, state) => _page(state, const AccountScreen()),
                 routes: [
                   GoRoute(path: 'complaint', pageBuilder: (context, state) => _page(state, const ComplaintScreen())),
-                  GoRoute(path: 'route-request', pageBuilder: (context, state) => _page(state, const RouteRequestScreen())),
+                  GoRoute(
+                    path: 'route-request',
+                    pageBuilder: (context, state) => _page(state, const RouteRequestScreen()),
+                  ),
+                  GoRoute(
+                    path: 'password',
+                    pageBuilder: (context, state) => _page(state, const ChangePasswordScreen()),
+                  ),
                 ],
               ),
             ],

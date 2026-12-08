@@ -153,7 +153,7 @@ class _ReviewPayScreenState extends ConsumerState<ReviewPayScreen> {
                   icon: Icons.hourglass_top,
                   color: MiaadColors.pending,
                   background: MiaadColors.pendingBg,
-                  text: 'وصلتنا صورة التحويل. هنراجعها ونأكد الدفع ونبعتلك رسالة واتساب.',
+                  text: 'وصلتنا صورة التحويل. هنراجعها، وأول ما الدفع يتأكد هيوصلك إشعار هنا 🔔',
                 ),
               if (order.status == OrderStatus.paid)
                 const NoticeBanner(

@@ -46,6 +46,12 @@ class AccountScreen extends ConsumerWidget {
             onTap: () => context.push('/account/route-request'),
           ),
           ListTile(
+            key: const Key('change-password'),
+            leading: const Icon(Icons.lock_outline),
+            title: const Text('غيّر الباسورد'),
+            onTap: () => context.push('/account/password'),
+          ),
+          ListTile(
             key: const Key('privacy'),
             leading: const Icon(Icons.privacy_tip_outlined),
             title: const Text('سياسة الخصوصية'),

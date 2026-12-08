@@ -11,7 +11,9 @@ import '../data/repository.dart';
 /// Opens a WhatsApp chat with management, the student's name and number filled in.
 Future<void> openSupportWhatsapp(BuildContext context, WidgetRef ref) async {
   final me = ref.read(authProvider).profile;
-  final text = me == null ? 'أهلًا، محتاج مساعدة في ميعاد' : 'أهلًا، أنا ${me.fullName} (${displayEgyptianMobile(me.phone)}) من ميعاد';
+  final text = me == null
+      ? 'أهلًا، محتاج مساعدة في ميعاد'
+      : 'أهلًا، أنا ${me.fullName} (${displayEgyptianMobile(me.phone)}) من ميعاد';
   final url = Uri.https('wa.me', '/${AppConfig.supportWhatsapp}', {'text': text});
   final opened = await launchUrl(url, mode: LaunchMode.externalApplication).catchError((_) => false);
   if (!opened && context.mounted) {
@@ -47,7 +49,9 @@ Future<void> confirmDeleteAccount(BuildContext context, WidgetRef ref) async {
   try {
     await ref.read(repositoryProvider).deleteAccount();
   } on RepositoryException catch (e) {
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(messageForRpcError(e.code))));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(messageForRpcError(e.code))));
+    }
     return;
   }
   await ref.read(authProvider.notifier).signOut();
@@ -147,17 +151,92 @@ class RouteRequestScreen extends StatelessWidget {
   );
 }
 
+/// Old password, then the new one twice.
+class ChangePasswordScreen extends ConsumerStatefulWidget {
+  const ChangePasswordScreen({super.key});
+
+  @override
+  ConsumerState<ChangePasswordScreen> createState() => _ChangePasswordScreenState();
+}
+
+class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
+  final _form = GlobalKey<FormState>();
+  final _current = TextEditingController();
+  final _next = TextEditingController();
+  var _busy = false;
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _next.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    try {
+      await ref.read(repositoryProvider).changePassword(current: _current.text, next: _next.text);
+      messenger.showSnackBar(const SnackBar(content: Text('الباسورد اتغيّر ✅')));
+      if (mounted) context.pop();
+    } on RepositoryException catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(e.code == 'invalid_credentials' ? 'الباسورد الحالي غلط.' : messageForRpcError(e.code))),
+      );
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('غيّر الباسورد')),
+    body: Form(
+      key: _form,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          TextFormField(
+            key: const Key('current-password'),
+            controller: _current,
+            obscureText: true,
+            decoration: const InputDecoration(labelText: 'الباسورد الحالي'),
+            validator: (v) => (v ?? '').isEmpty ? 'اكتب الباسورد الحالي' : null,
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            key: const Key('new-password'),
+            controller: _next,
+            obscureText: true,
+            decoration: const InputDecoration(labelText: 'الباسورد الجديد', helperText: '٨ حروف أو أرقام على الأقل'),
+            validator: (v) => (v ?? '').length < 8 ? 'الباسورد لازم يكون ٨ حروف على الأقل' : null,
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            key: const Key('repeat-password'),
+            obscureText: true,
+            decoration: const InputDecoration(labelText: 'اكتب الجديد تاني'),
+            validator: (v) => v != _next.text ? 'الباسوردين مش زي بعض' : null,
+          ),
+          const SizedBox(height: 20),
+          FilledButton(key: const Key('save-password'), onPressed: _busy ? null : _submit, child: const Text('احفظ')),
+        ],
+      ),
+    ),
+  );
+}
+
 /// shortcut: plain-language draft, not reviewed by a lawyer yet (Egypt PDPL 151/2020); review before launch.
 class PrivacyScreen extends StatelessWidget {
   const PrivacyScreen({super.key});
 
   static const _sections = [
-    ('بنجمع إيه', 'اسمك، ورقم موبايلك، وجامعتك، ونقطة الركوب، والأيام اللي حجزتها، والمدفوعات (الطريقة ورقم التحويل). مش بنجمع مكانك ولا صورك ولا جهات الاتصال.'),
-    ('ليه', 'عشان نحجزلك مكان، ونرتّب العربيات وخط السير، ونراجع الدفع، ونكلّمك لو الرحلة اتغيّرت.'),
-    ('مين بيشوفها', 'فريق إدارة ميعاد بس. السواق وكابتن الرحلة بيشوفوا اسمك ونقطة ركوبك في كشف الركاب يوم الرحلة. مش بنبيع بياناتك ولا بندّيها لحد، إلا لو القانون طلبها.'),
-    ('متخزنة فين', 'على خوادم Supabase في أوروبا، والاتصال متشفّر. كل طالب بيشوف بياناته هو بس.'),
-    ('قد إيه', 'طول ما حسابك موجود. لو مسحت حسابك اسمك ورقمك بيتشالوا، وسجلات الدفع بتفضل من غير اسمك عشان الحسابات.'),
-    ('حقوقك', 'تقدر تشوف بياناتك في التطبيق، وتطلب تصحيحها من الإدارة، وتمسح حسابك من صفحة "حسابي".'),
+    ('بناخد منك إيه', 'اسمك ورقمك وجامعتك، ومحطتك، والأيام اللي حجزتها، وصورة التحويل.'),
+    ('بنستخدمها في إيه', 'عشان نحجزلك كرسي، ونأكد دفعك، ونبعتلك لو حاجة اتغيّرت. بس كده.'),
+    ('مين بيشوفها', 'إدارة ميعاد بس. السواق بيشوف اسمك ومحطتك يوم الرحلة. مش بنبيعها ولا بندّيها لحد.'),
+    ('متخزنة فين', 'على Supabase في أوروبا. كل طالب بيشوف بياناته هو بس.'),
+    ('صورة التحويل', 'بتتمسح لوحدها بعد ما الأسبوع يخلص.'),
+    ('عاوز تمسح حسابك؟', 'من صفحة "حسابي"، واسمك ورقمك بيتشالوا.'),
     ('كلّمنا', 'واتساب الإدارة: \u2066+${AppConfig.supportWhatsapp}\u2069'),
   ];
 

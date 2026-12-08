@@ -280,6 +280,49 @@ class SupabaseBookingRepository implements BookingRepository {
   });
 
   @override
+  Future<List<AppNotification>> notifications() => _guard(() async {
+    final rows = await _db
+        .from('notifications')
+        .select('id, title, body, created_at, read_at')
+        .order('created_at', ascending: false)
+        .limit(50);
+    return [for (final r in rows) notificationFromRow(r)];
+  });
+
+  @override
+  Future<void> markNotificationsRead() => _guard(() => _db.rpc<dynamic>('mark_notifications_read'));
+
+  @override
+  Stream<void> notificationChanges() {
+    final out = StreamController<void>();
+    final channel = _db
+        .channel('my-notifications')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'notifications',
+          callback: (_) => out.add(null),
+        )
+        .subscribe();
+    out.onCancel = () => _db.removeChannel(channel);
+    return out.stream;
+  }
+
+  @override
+  Future<void> changePassword({required String current, required String next}) => _guard(() async {
+    final user = _auth.currentUser;
+    if (user == null) throw const RepositoryException('not_authenticated');
+    // Signing in again proves the old password; Supabase alone would accept any open session.
+    final email = user.email;
+    if (email != null && email.isNotEmpty) {
+      await _auth.signInWithPassword(email: email, password: current);
+    } else {
+      await _auth.signInWithPassword(phone: user.phone, password: current);
+    }
+    await _auth.updateUser(UserAttributes(password: next));
+  });
+
+  @override
   Future<void> submitComplaint(String body) => _guard(() => _db.from('complaints').insert({'body': body.trim()}));
 
   @override

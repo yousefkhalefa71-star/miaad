@@ -30,7 +30,8 @@ create_order  →  pending_payment ──submit_payment──▶ payment_submitt
 - **الطالب:** `register_profile`، `create_order`، `submit_payment`، `cancel_booking`، `my_trips_today`
 - **الكابتن:** `mark_attendance`، `trip_event` (اتحركنا/وصلنا)، `report_trip_issue`
 - **الموظفين:** `confirm_payment`، `reject_payment`، `mark_refund_paid`، `request_exception_refund`، `approve_refund` (مالك)، `set_student_status`
-- **المجدول:** `private.cancel_unpaid_orders` — يتشغل كل ١٠ دقايق بـpg_cron ❓ (يتفعّل من لوحة Supabase).
+- **المجدول (pg_cron):** `private.cancel_unpaid_orders` كل ١٠ دقايق، و`private.weekly_reminder` كل ساعة (بيبعت تذكير الساعة ٩ بالليل يوم القفل بس).
+- **الإشعارات:** جدول `notifications` (كل طالب بيشوف بتاعته بس). بتتكتب لوحدها لما الدفع يتأكد أو يترفض، أو الحجز يتلغي لعدم الدفع، أو المرتجع يتصرف، أو الشكوى تتقفل.
 
 ## لسه ماتعملش (المرحلة ٢)
 اقتراح أرخص خليط عربيات، تحويل الكرسي من قايمة الانتظار، كشف الركاب، الكشف الأسبوعي للمكتب، رسائل واتساب، أولوية الكابتن.

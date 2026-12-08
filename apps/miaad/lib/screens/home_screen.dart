@@ -157,10 +157,20 @@ class _Header extends StatelessWidget {
                         style: TextStyle(color: MiaadColors.yellow, fontSize: 20, fontWeight: FontWeight.w800),
                       ),
                       const Spacer(),
-                      IconButton(
-                        onPressed: () {},
-                        icon: const Icon(Icons.notifications_none, color: Colors.white),
-                        tooltip: 'التنبيهات',
+                      Consumer(
+                        builder: (context, ref, _) {
+                          final unread = ref.watch(unreadNotificationsProvider);
+                          return IconButton(
+                            key: const Key('notifications'),
+                            onPressed: () => context.push('/notifications'),
+                            icon: Badge(
+                              isLabelVisible: unread > 0,
+                              label: Text(arabicDigits(unread)),
+                              child: const Icon(Icons.notifications_none, color: Colors.white),
+                            ),
+                            tooltip: 'الإشعارات',
+                          );
+                        },
                       ),
                     ],
                   ),

@@ -82,7 +82,7 @@ select id, 'manager', 'اسم الموظف' from auth.users where email = '20101
 update auth.users set encrypted_password = extensions.crypt('Miaad-1234', extensions.gen_salt('bf'))
 where email = '201012345678@phone.miaad.app';
 ```
-- shortcut: الطالب لسه مش بيقدر يغيّر الباسورد بنفسه. هنضيف ده من صفحة الحساب، أو بكود SMS لما يبقى فيه مزود.
+- shortcut: الطالب بيغيّر الباسورد من صفحة الحساب، بس لو نسيه لازم يكلّم الإدارة. نضيف "نسيت الباسورد" لما يبقى فيه SMS.
 
 ## ⚠️ حدود الطريقة دي
 مفيش تأكيد إن الرقم بتاع الشخص فعلًا، لأن ده محتاج SMS بفلوس. لو حد عمل حساب برقم مش بتاعه، صاحب الرقم يكلّم الإدارة، والمدير يمسح الحساب الغلط من **Authentication ← Users**.

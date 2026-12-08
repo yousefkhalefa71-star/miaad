@@ -63,6 +63,16 @@ abstract interface class BookingRepository {
   /// Removes screenshots of weeks that are over; they are only needed while staff check them.
   Future<void> staffPurgeOldProofs();
 
+  /// The student's in-app messages, newest first.
+  Future<List<AppNotification>> notifications();
+  Future<void> markNotificationsRead();
+
+  /// Fires when a new message arrives for the signed-in student.
+  Stream<void> notificationChanges();
+
+  /// [current] is checked first, so an open phone can't change it unnoticed.
+  Future<void> changePassword({required String current, required String next});
+
   // Student → management, from the account page.
   Future<void> submitComplaint(String body);
   Future<void> requestRoute({required String destination, required String area});
@@ -107,6 +117,7 @@ class DemoBookingRepository implements BookingRepository {
   final _transfers = <String, PaymentMethod>{};
   final _proofs = <String, Uint8List>{};
   final _messages = <StudentMessage>[];
+  final _notes = <String, List<AppNotification>>{};
   final _random = Random();
   String? _login;
   StudentProfile? _profile;
@@ -292,6 +303,7 @@ class DemoBookingRepository implements BookingRepository {
     final i = _staffIndex(orderId);
     if (_orders[i].status != OrderStatus.paymentSubmitted) throw const RepositoryException('payment_not_pending');
     _orders[i] = _orders[i].copyWith(status: OrderStatus.paid);
+    _notify(_orderOwner[orderId], 'الدفع اتأكد ✅', 'حجزك اتأكد وكرسيك محجوز.');
   }
 
   @override
@@ -299,6 +311,40 @@ class DemoBookingRepository implements BookingRepository {
     final i = _staffIndex(orderId);
     if (_orders[i].status != OrderStatus.paymentSubmitted) throw const RepositoryException('payment_not_pending');
     _orders[i] = _orders[i].copyWith(status: OrderStatus.pendingPayment);
+    _notify(_orderOwner[orderId], 'صورة التحويل اترفضت', 'السبب: $reason. حوّل وارفع صورة تانية قبل القفل.');
+  }
+
+  /// What the database triggers do on Supabase.
+  void _notify(String? phone, String title, String body) {
+    if (phone == null) return;
+    (_notes[phone] ??= []).insert(
+      0,
+      AppNotification(id: 'n${_random.nextInt(1 << 30)}', title: title, body: body, createdAt: _clock()),
+    );
+  }
+
+  @override
+  Future<List<AppNotification>> notifications() async => List.unmodifiable(_notes[_login] ?? const []);
+
+  @override
+  Future<void> markNotificationsRead() async {
+    final list = _notes[_login];
+    if (list == null) return;
+    for (var i = 0; i < list.length; i++) {
+      final n = list[i];
+      list[i] = AppNotification(id: n.id, title: n.title, body: n.body, createdAt: n.createdAt, read: true);
+    }
+  }
+
+  @override
+  Stream<void> notificationChanges() => const Stream.empty();
+
+  @override
+  Future<void> changePassword({required String current, required String next}) async {
+    final phone = _me().phone;
+    if (_passwords[phone] != current) throw const RepositoryException('invalid_credentials');
+    if (next.length < 8) throw const RepositoryException('weak_password');
+    _passwords[phone] = next;
   }
 
   @override
