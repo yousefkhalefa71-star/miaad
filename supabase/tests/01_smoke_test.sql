@@ -246,6 +246,7 @@ end $$;
 select set_config('request.jwt.claim.sub', '55555555-5555-5555-5555-555555555555', false);  -- has a complaint
 insert into public.complaints (body) values ('العربية اتأخرت نص ساعة');
 insert into public.route_requests (destination, area) values ('جامعة عين شمس', 'مدينة نصر');
+select public.save_push_token('fcm-token-for-tests-0000000055');
 select public.delete_my_account();
 select set_config('request.jwt.claim.sub', '88888888-8888-8888-8888-888888888888', false);  -- nothing on record
 select public.register_profile('طالب هيمشي', 'الشروق');
@@ -258,6 +259,9 @@ do $$ begin
      <> 'حساب محذوفdeleted-55555555-5555-5555-5555-555555555555' then raise exception 'BUG: not anonymized'; end if;
   if exists (select 1 from auth.users where email = '201155550000@phone.miaad.app') then
     raise exception 'BUG: number not freed'; end if;
+  if exists (select 1 from public.push_tokens where student_id = '55555555-5555-5555-5555-555555555555')
+     or (select university from public.profiles where id = '55555555-5555-5555-5555-555555555555') <> 'محذوف' then
+    raise exception 'BUG: device or university kept'; end if;
   if exists (select 1 from public.route_requests where student_id = '55555555-5555-5555-5555-555555555555') then
     raise exception 'BUG: route request kept'; end if;
   raise notice 'ok: account deletion';

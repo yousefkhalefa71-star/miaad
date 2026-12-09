@@ -1,5 +1,6 @@
-# Builds the Android app (APK) and publishes it as the newest GitHub release:
-#   https://github.com/<owner>/miaad/releases/latest/download/miaad.apk
+# Builds the Android app and publishes it as the newest GitHub release:
+#   miaad.apk       direct download: https://github.com/<owner>/miaad/releases/latest/download/miaad.apk
+#   miaad-play.aab  the file uploaded to Google Play Console (signed with the same upload key)
 # One-time setup: Settings → Secrets and variables → Actions → Secrets:
 #   MIAAD_KEYSTORE_BASE64, MIAAD_KEYSTORE_PASSWORD (the app's signing key: every
 #   update must be signed with it, so keep a copy somewhere safe).
@@ -65,12 +66,24 @@ jobs:
           --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }}
           --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ vars.SUPABASE_PUBLISHABLE_KEY }}
 
+      - name: Build for Google Play
+        # Same app as an App Bundle. No ANDROID_BUILD: Play updates it, so no "new version" notice.
+        working-directory: apps/miaad
+        env:
+          MIAAD_KEYSTORE_PASSWORD: ${{ secrets.MIAAD_KEYSTORE_PASSWORD }}
+        run: >
+          flutter build appbundle --release
+          --build-number=${{ github.run_number }}
+          --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }}
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+
       - name: Publish
         if: env.MIAAD_KEYSTORE != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp apps/miaad/build/app/outputs/flutter-apk/app-release.apk miaad.apk
-          gh release create "android-${{ github.run_number }}" miaad.apk --latest \
+          cp apps/miaad/build/app/outputs/bundle/release/app-release.aab miaad-play.aab
+          gh release create "android-${{ github.run_number }}" miaad.apk miaad-play.aab --latest \
             --title "ميعاد للأندرويد (${{ github.run_number }})" \
             --notes "نزّل miaad.apk وثبّته. لو عندك نسخة قديمة ثبّت الجديدة فوقها."
