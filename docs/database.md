@@ -30,7 +30,7 @@ create_order  →  pending_payment ──submit_payment──▶ payment_submitt
 - **الطالب:** `register_profile`، `create_order`، `submit_payment`، `cancel_booking`، `my_trips_today`
 - **الكابتن:** `mark_attendance`، `trip_event` (اتحركنا/وصلنا)، `report_trip_issue`
 - **الموظفين:** `confirm_payment`، `reject_payment`، `mark_refund_paid`، `request_exception_refund`، `approve_refund` (مالك)، `set_student_status`
-- **المجدول (pg_cron):** `private.cancel_unpaid_orders` كل ١٠ دقايق، و`private.weekly_reminder` كل ساعة (بيبعت تذكير الساعة ٩ بالليل يوم القفل، واليوم اللي قبله للي حجز ومدفعش بس).
+- **المجدول (pg_cron):** `private.cancel_unpaid_orders` كل ١٠ دقايق، و`private.weekly_reminder` كل ساعة، و`old-notifications` كل جمعة (بيمسح الإشعارات المقرية اللي عدّى عليها ٩٠ يوم) (بيبعت تذكير الساعة ٩ بالليل يوم القفل، واليوم اللي قبله للي حجز ومدفعش بس).
 - **رفض صورة التحويل متأخر:** لو الرفض جه بعد الميعاد أو قبله بأقل من ساعتين، الطالب بياخد مهلة ساعتين (بس مش بعد أول يوم محجوز). ده بيمشي على الحجز المتأخر بعد القفل كمان.
 - **الإشعارات:** جدول `notifications` (كل طالب بيشوف بتاعته بس). بتتكتب لوحدها لما الدفع يتأكد أو يترفض، أو الحجز يتلغي لعدم الدفع، أو المرتجع يتصرف، أو الشكوى تتقفل.
 - **إشعار الموبايل:** أي سطر جديد في `notifications` بيبعته (عن طريق pg_net) لدالة `push` (Edge Function في `supabase/functions/push`)، اللي بتبعته بـ Firebase لأجهزة الطالب في `push_tokens`. محتاجة سر `FIREBASE_SERVICE_ACCOUNT` في Edge Function Secrets؛ من غيره بترد "push off" والجرس جوه التطبيق شغال عادي.

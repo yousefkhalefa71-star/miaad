@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:miaad_core/miaad_core.dart';
 
-import 'admin/admin_shell.dart';
+import 'admin/admin_shell.dart' deferred as admin;
 import 'data/providers.dart';
 import 'screens/account_pages.dart';
 import 'screens/account_screen.dart';
@@ -45,7 +45,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/register', pageBuilder: (context, state) => _page(state, const RegisterScreen())),
       GoRoute(path: '/privacy', pageBuilder: (context, state) => _page(state, const PrivacyScreen())),
       GoRoute(path: '/notifications', pageBuilder: (context, state) => _page(state, const NotificationsScreen())),
-      GoRoute(path: '/admin', pageBuilder: (context, state) => _page(state, const AdminShell())),
+      GoRoute(path: '/admin', pageBuilder: (context, state) => _page(state, const _Admin())),
       GoRoute(
         path: '/done/:orderId',
         pageBuilder: (context, state) => _page(state, BookingDoneScreen(orderId: state.pathParameters['orderId']!)),
@@ -137,6 +137,26 @@ class MiaadApp extends ConsumerWidget {
       routerConfig: ref.watch(routerProvider),
     );
   }
+}
+
+/// Management's screens load only for staff: on the web, students never download them.
+class _Admin extends StatefulWidget {
+  const _Admin();
+
+  @override
+  State<_Admin> createState() => _AdminState();
+}
+
+class _AdminState extends State<_Admin> {
+  final _loaded = admin.loadLibrary();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<void>(
+    future: _loaded,
+    builder: (context, snap) => snap.connectionState == ConnectionState.done
+        ? admin.AdminShell()
+        : const Scaffold(body: Center(child: CircularProgressIndicator())),
+  );
 }
 
 class _Shell extends StatelessWidget {

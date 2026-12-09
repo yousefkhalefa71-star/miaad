@@ -7,6 +7,7 @@ import 'config.dart';
 import 'data/providers.dart';
 import 'data/repository.dart';
 import 'data/supabase_repository.dart';
+import 'widgets/startup.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,13 +16,12 @@ Future<void> main() async {
   if (AppConfig.hasSupabase) {
     await Supabase.initialize(url: AppConfig.supabaseUrl, publishableKey: AppConfig.supabasePublishableKey);
     repository = SupabaseBookingRepository(Supabase.instance.client);
-    await repository.restore();
   }
 
   runApp(
     ProviderScope(
       overrides: [if (repository != null) repositoryProvider.overrideWithValue(repository)],
-      child: const MiaadApp(),
+      child: repository == null ? const MiaadApp() : Startup(restore: repository.restore, child: const MiaadApp()),
     ),
   );
 }

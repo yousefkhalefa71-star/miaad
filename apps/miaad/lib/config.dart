@@ -12,7 +12,7 @@ abstract final class AppConfig {
   static const instapayAddress = String.fromEnvironment('PAY_INSTAPAY', defaultValue: 'joejoe00@instapay');
   static const walletNumber = String.fromEnvironment('PAY_WALLET', defaultValue: '010 3245 3163');
 
-  /// Who collects cash in V1 (docs/business-model.md: cash to operations).
+  /// Who resets a forgotten password (named on the sign-in screen).
   static const cashCollector = String.fromEnvironment('PAY_CASH_COLLECTOR', defaultValue: 'مدير التشغيل');
 
   /// Management's WhatsApp, international form without '+'.

@@ -59,10 +59,12 @@ class SupabaseBookingRepository implements BookingRepository {
       currentStaff = null;
       return;
     }
-    final row = await _db.from('profiles').select().eq('id', uid).maybeSingle();
+    // Both at once: the first screen waits for them. RLS lets every user read their own staff row only.
+    final (row, staff) = await (
+      _db.from('profiles').select().eq('id', uid).maybeSingle(),
+      _db.from('staff').select('role, display_name').eq('user_id', uid).maybeSingle(),
+    ).wait;
     _profile = row == null ? null : profileFromRow(row);
-    // RLS lets every user read their own staff row only.
-    final staff = await _db.from('staff').select('role, display_name').eq('user_id', uid).maybeSingle();
     currentStaff = staff == null
         ? null
         : StaffMember(
@@ -80,7 +82,6 @@ class SupabaseBookingRepository implements BookingRepository {
     return _routeId = row['id'] as String;
   }
 
-  /// Turns Postgres / auth errors into the shared error codes.
   /// Every row: the server sends at most 1000 per request, so ask page by page.
   /// [page] must give a fresh query with a stable order for the rows [from]..[to].
   static Future<List<Map<String, dynamic>>> _all(
@@ -95,6 +96,7 @@ class SupabaseBookingRepository implements BookingRepository {
     }
   }
 
+  /// Turns Postgres / auth errors into the shared error codes.
   Future<T> _guard<T>(Future<T> Function() call) async {
     try {
       return await call();
