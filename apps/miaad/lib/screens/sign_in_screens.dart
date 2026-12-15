@@ -300,7 +300,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> with _Busy {
             onChanged: (v) => setState(() => _consent = v ?? false),
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
-            title: const Text('موافق إن ميعاد يستخدم اسمي ورقمي ونقطة ركوبي لتنظيم الرحلات، حسب سياسة الخصوصية.'),
+            title: const Text('موافق إن ميعاد يستخدم اسمي ورقمي ونقطة ركوبي لتنظيم الرحلات، وإنها تتخزن على سيرفرات في أوروبا، حسب سياسة الخصوصية.'),
           ),
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -375,7 +375,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> with _Busy {
           onChanged: (v) => setState(() => _consent = v ?? false),
           contentPadding: EdgeInsets.zero,
           controlAffinity: ListTileControlAffinity.leading,
-          title: const Text('موافق إن ميعاد يستخدم اسمي ورقمي ونقطة ركوبي لتنظيم الرحلات، حسب سياسة الخصوصية.'),
+          title: const Text('موافق إن ميعاد يستخدم اسمي ورقمي ونقطة ركوبي لتنظيم الرحلات، وإنها تتخزن على سيرفرات في أوروبا، حسب سياسة الخصوصية.'),
         ),
         const SizedBox(height: 8),
         FilledButton(

@@ -14,18 +14,20 @@ const defaultOperatingWeekdays = <int>{
 
 DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
+/// Midnight [days] calendar days after [d]. Adding a Duration instead lands on
+/// 23:00 of the day before when Egypt's summer time ends (last Thursday of October).
+DateTime _plusDays(DateTime d, int days) => DateTime(d.year, d.month, d.day + days);
+
 /// The Saturday that starts the booking week containing [day].
 DateTime weekStartOf(DateTime day) {
-  final d = _dateOnly(day);
   // DateTime.weekday: Monday=1 … Saturday=6, Sunday=7.
-  final daysSinceSaturday = (d.weekday - DateTime.saturday) % 7;
-  return d.subtract(Duration(days: daysSinceSaturday));
+  final daysSinceSaturday = (day.weekday - DateTime.saturday) % 7;
+  return _plusDays(day, -daysSinceSaturday);
 }
 
 /// The operating days of the week that starts on [weekStart].
 List<DateTime> operatingDays(DateTime weekStart, {Set<int> weekdays = defaultOperatingWeekdays}) {
-  final start = _dateOnly(weekStart);
-  return [for (var i = 0; i < 7; i++) start.add(Duration(days: i))]
+  return [for (var i = 0; i < 7; i++) _plusDays(weekStart, i)]
       .where((d) => weekdays.contains(d.weekday))
       .toList(growable: false);
 }
@@ -47,6 +49,6 @@ DateTime lateCutoff(DateTime serviceDate, {int hour = 20, int minute = 0}) {
 /// The week a student should be booking right now: next week until the
 /// cutoff passes, then the week after.
 DateTime bookableWeek(DateTime now) {
-  final next = weekStartOf(now).add(const Duration(days: 7));
-  return now.isBefore(weeklyCutoff(next)) ? next : next.add(const Duration(days: 7));
+  final next = _plusDays(weekStartOf(now), 7);
+  return now.isBefore(weeklyCutoff(next)) ? next : _plusDays(next, 7);
 }

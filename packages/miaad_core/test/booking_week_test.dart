@@ -30,4 +30,13 @@ void main() {
     expect(bookableWeek(DateTime(2027, 2, 4, 23, 29)), saturday);
     expect(bookableWeek(DateTime(2027, 2, 4, 23, 30)), DateTime(2027, 2, 13));
   });
+
+  // Egypt's summer time ends the night of Thursday 28 Oct 2027. Only fails when run
+  // with TZ=Africa/Cairo, as CI does.
+  test('the week stays Saturday to Thursday when summer time ends', () {
+    expect(bookableWeek(DateTime(2027, 10, 25, 10)), DateTime(2027, 10, 30));
+    expect(operatingDays(DateTime(2027, 10, 23)), [
+      for (var d = 23; d <= 28; d++) DateTime(2027, 10, d),
+    ]);
+  });
 }

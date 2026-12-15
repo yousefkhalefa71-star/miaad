@@ -55,6 +55,14 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Tests
+        # Cairo time, so the summer-time week test means something.
+        env:
+          TZ: Africa/Cairo
+        run: |
+          (cd packages/miaad_core && flutter test)
+          (cd apps/miaad && flutter test)
+
       - name: Build
         working-directory: apps/miaad
         env:
