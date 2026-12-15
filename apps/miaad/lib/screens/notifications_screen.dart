@@ -36,7 +36,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
             itemCount: list.length + 1,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            separatorBuilder: (_, i) => i == 0 ? const SizedBox(height: 8) : const Divider(),
             itemBuilder: (_, i) {
               if (i == 0) {
                 return Column(
@@ -51,13 +51,21 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 );
               }
               final n = list[i - 1];
-              return Panel(
-                color: n.read ? null : MiaadColors.infoBg,
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
+                        if (!n.read) ...[
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(color: MiaadColors.amber, shape: BoxShape.circle),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
                         Expanded(child: Text(n.title, style: text.titleSmall)),
                         Text(
                           '${arabicDayMonth(n.createdAt)} · ${arabicClock('${n.createdAt.hour.toString().padLeft(2, '0')}:${n.createdAt.minute.toString().padLeft(2, '0')}')}',

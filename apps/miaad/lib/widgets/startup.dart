@@ -27,7 +27,7 @@ class _StartupState extends State<Startup> {
         supportedLocales: const [miaadLocale],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: Scaffold(
-          backgroundColor: MiaadColors.navy,
+          backgroundColor: MiaadColors.ink,
           body: snap.hasError
               ? Center(
                   child: Padding(
@@ -46,8 +46,8 @@ class _StartupState extends State<Startup> {
                         FilledButton(
                           key: const Key('retry-start'),
                           style: FilledButton.styleFrom(
-                            backgroundColor: MiaadColors.yellow,
-                            foregroundColor: MiaadColors.navy,
+                            backgroundColor: MiaadColors.amber,
+                            foregroundColor: MiaadColors.ink,
                           ),
                           onPressed: () => setState(() {
                             _ready = widget.restore();

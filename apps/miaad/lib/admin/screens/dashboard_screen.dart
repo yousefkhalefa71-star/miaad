@@ -25,38 +25,22 @@ class DashboardScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(24),
         children: [
           Wrap(
-            spacing: 16,
             runSpacing: 16,
             children: [
-              _StatCard(
-                icon: Icons.check_circle_rounded,
-                color: MiaadColors.pending,
-                background: MiaadColors.pendingBg,
-                value: arabicDigits(report.studentDays),
-                label: 'يوم محجوز ومدفوع الأسبوع ده',
-              ),
-              _StatCard(
-                icon: Icons.hourglass_top_rounded,
-                color: const Color(0xFF7A4FD0),
-                background: const Color(0xFFF0EAFB),
-                value: arabicDigits(openRefunds.length),
-                label: 'استردادات مفتوحة',
-              ),
+              _Stat(value: arabicDigits(report.studentDays), label: 'يوم محجوز ومدفوع الأسبوع ده'),
+              _Stat(value: arabicDigits(openRefunds.length), label: 'استردادات مفتوحة'),
+              if (ref.watch(transfersToReviewProvider).value case final n?)
+                _Stat(value: arabicDigits(n), label: 'تحويل مستني مراجعة'),
             ],
           ),
           const SizedBox(height: 24),
           _Panel(
             title: 'الأسبوع يوم بيوم',
             child: Wrap(
-              spacing: 12,
               runSpacing: 12,
               children: [
                 for (final d in report.days)
-                  _DayTile(
-                    label: arabicDayMonth(d.day),
-                    students: d.students,
-                    vehicles: d.vehicles,
-                  ),
+                  _DayTile(label: arabicDayMonth(d.day), students: d.students, vehicles: d.vehicles),
               ],
             ),
           ),
@@ -106,39 +90,26 @@ class DashboardScreen extends ConsumerWidget {
   }
 }
 
-class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.icon,
-    required this.color,
-    required this.background,
-    required this.value,
-    required this.label,
-  });
-  final IconData icon;
-  final Color color;
-  final Color background;
+/// A big number and what it counts, with a line after it.
+class _Stat extends StatelessWidget {
+  const _Stat({required this.value, required this.label});
   final String value;
   final String label;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 200,
-      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(18)),
+      constraints: const BoxConstraints(minWidth: 150),
+      padding: const EdgeInsetsDirectional.only(end: 24),
+      margin: const EdgeInsetsDirectional.only(end: 24),
+      decoration: const BoxDecoration(
+        border: BorderDirectional(end: BorderSide(color: MiaadColors.line)),
+      ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: color, size: 34),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: MiaadColors.navy),
-          ),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: MiaadColors.muted),
-          ),
+          Text(value, style: miaadDisplay.copyWith(fontSize: 48, height: 1.15)),
+          Text(label, style: const TextStyle(color: MiaadColors.muted)),
         ],
       ),
     );
@@ -155,34 +126,20 @@ class _DayTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-        width: 150,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          border: Border.all(color: MiaadColors.border),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: const TextStyle(fontWeight: FontWeight.w700, color: MiaadColors.navy)),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(Icons.groups_rounded, size: 18, color: MiaadColors.paid),
-                const SizedBox(width: 6),
-                Flexible(child: Text('${arabicDigits(students)} طالب')),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                const Icon(Icons.directions_bus_rounded, size: 18, color: MiaadColors.info),
-                const SizedBox(width: 6),
-                Flexible(child: Text('${arabicDigits(vehicles)} عربية')),
-              ],
-            ),
-          ],
-        ),
+      width: 130,
+      padding: const EdgeInsetsDirectional.only(end: 12),
+      margin: const EdgeInsetsDirectional.only(end: 12),
+      decoration: const BoxDecoration(
+        border: BorderDirectional(end: BorderSide(color: MiaadColors.line)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 13, color: MiaadColors.muted)),
+          Text('${arabicDigits(students)} طالب', style: miaadDisplay.copyWith(fontSize: 24)),
+          Text('${arabicDigits(vehicles)} عربية', style: const TextStyle(fontSize: 13)),
+        ],
+      ),
     );
   }
 }
@@ -283,7 +240,7 @@ class _LinePainter extends CustomPainter {
     ];
 
     final grid = Paint()
-      ..color = MiaadColors.border
+      ..color = MiaadColors.line
       ..strokeWidth = 1;
     for (var g = 0; g <= 3; g++) {
       final y = size.height * g / 3;
@@ -298,21 +255,21 @@ class _LinePainter extends CustomPainter {
       ..lineTo(points.last.dx, size.height)
       ..lineTo(points.first.dx, size.height)
       ..close();
-    canvas.drawPath(area, Paint()..color = MiaadColors.info.withValues(alpha: 0.12));
+    canvas.drawPath(area, Paint()..color = MiaadColors.ticket);
     canvas.drawPath(
       path,
       Paint()
-        ..color = MiaadColors.info
+        ..color = MiaadColors.ink
         ..strokeWidth = 2.5
         ..style = PaintingStyle.stroke,
     );
     for (final p in points) {
-      canvas.drawCircle(p, 4.5, Paint()..color = Colors.white);
+      canvas.drawCircle(p, 5, Paint()..color = MiaadColors.amber);
       canvas.drawCircle(
         p,
-        4.5,
+        5,
         Paint()
-          ..color = MiaadColors.info
+          ..color = MiaadColors.ink
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2,
       );

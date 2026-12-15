@@ -7,8 +7,9 @@ import 'package:miaad_core/miaad_core.dart';
 import '../admin/data/staff_session.dart';
 import '../config.dart';
 import '../data/providers.dart';
+import '../widgets/ui.dart';
 
-/// Navy header with the logo, then a white card holding the form.
+/// Indigo header with the wordmark, then the form straight on the page.
 class _AuthLayout extends StatelessWidget {
   const _AuthLayout({required this.title, required this.fields, this.footer = const []});
   final String title;
@@ -19,58 +20,43 @@ class _AuthLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      backgroundColor: MiaadColors.background,
+      backgroundColor: MiaadColors.page,
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
           Container(
-            color: MiaadColors.navy,
-            padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 40, 24, 72),
-            child: Column(
-              children: [
-                const Icon(Icons.directions_bus_rounded, color: MiaadColors.yellow, size: 52),
-                const SizedBox(height: 8),
-                Text(
-                  'ميعاد',
-                  style: text.headlineLarge?.copyWith(color: MiaadColors.yellow, fontWeight: FontWeight.w800),
+            color: MiaadColors.ink,
+            padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 36, 24, 28),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Wordmark(size: 56),
+                    Text(
+                      'مواصلتك للجامعة… في ميعادها',
+                      style: text.bodyLarge?.copyWith(color: Colors.white.withValues(alpha: 0.85)),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'مواصلتك للجامعة… في ميعادها',
-                  style: text.bodyLarge?.copyWith(color: Colors.white.withValues(alpha: 0.8)),
-                ),
-              ],
+              ),
             ),
           ),
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
-              child: Transform.translate(
-                offset: const Offset(0, -44),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Card(
-                        margin: EdgeInsets.zero,
-                        elevation: 2,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(title, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-                              const SizedBox(height: 20),
-                              ...fields,
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      ...footer,
-                    ],
-                  ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(title, style: text.titleLarge),
+                    const SizedBox(height: 20),
+                    ...fields,
+                    const SizedBox(height: 16),
+                    ...footer,
+                  ],
                 ),
               ),
             ),
@@ -197,7 +183,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with _Busy {
   Widget build(BuildContext context) {
     return AutofillGroup(
       child: _AuthLayout(
-        title: 'أهلًا بيك تاني 👋',
+        title: 'أهلًا بيك تاني',
         fields: [
           _PhoneField(controller: _phone, errorText: _phoneError, onChanged: (_) => setState(() => _phoneError = null)),
           const SizedBox(height: 14),

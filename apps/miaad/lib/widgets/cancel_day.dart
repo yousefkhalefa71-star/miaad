@@ -23,7 +23,7 @@ Future<bool> confirmAndCancelDay(BuildContext context, WidgetRef ref, WeekOrder 
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('لأ')),
         FilledButton(
           key: const Key('confirm-cancel'),
-          style: FilledButton.styleFrom(backgroundColor: MiaadColors.cancelled),
+          style: FilledButton.styleFrom(backgroundColor: MiaadColors.cancelled, foregroundColor: Colors.white),
           onPressed: () => Navigator.pop(context, true),
           child: const Text('إلغاء اليوم'),
         ),

@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:miaad_core/miaad_core.dart';
 
 import '../data/providers.dart';
-import '../widgets/ui.dart';
+import '../data/trips.dart';
+import '../widgets/trip_ticket.dart';
 
 /// Shown after the student reports the transfer. The booking becomes
 /// "confirmed" only when staff confirms the payment, so the wording says so.
@@ -19,54 +20,34 @@ class BookingDoneScreen extends ConsumerWidget {
     if (order == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final paid = order.status == OrderStatus.paid;
     final first = order.days.firstOrNull;
+    final ticket = first == null
+        ? null
+        : ref.watch(tripsProvider).where((t) => t.order.id == order.id && t.date == first.date).firstOrNull;
 
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+          padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
           children: [
-            const _Celebration(),
-            const SizedBox(height: 24),
             Text(
               paid ? 'تم تأكيد الحجز بنجاح 🎉' : 'تم إرسال حجزك 🎉',
-              textAlign: TextAlign.center,
-              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
             Text(
               paid ? 'كرسيك محجوز.' : 'هيتأكد أول ما نراجع التحويل، وهتوصلك رسالة.',
-              textAlign: TextAlign.center,
               style: text.bodyMedium?.copyWith(color: MiaadColors.muted),
             ),
             const SizedBox(height: 28),
-            if (first != null)
-              Panel(
-                color: MiaadColors.infoBg,
-                child: InfoRow(
-                  icon: Icons.schedule,
-                  label: 'أول رحلة — ${arabicDayMonth(first.date)}',
-                  value: 'التحرك ${arabicClock(order.stop.departure)}',
-                ),
-              ),
-            const SizedBox(height: 12),
-            Panel(
-              color: MiaadColors.infoBg,
-              child: InfoRow(icon: Icons.location_on, label: 'نقطة الركوب', value: order.stop.name),
-            ),
-            const SizedBox(height: 12),
-            Panel(
-              color: MiaadColors.infoBg,
-              child: InfoRow(
-                icon: Icons.event_available,
-                label: 'أيامك',
-                value: order.days.map((d) => arabicWeekday(d.date)).join(' - '),
-              ),
-            ),
+            if (ticket != null) _PrintedTicket(child: TripTicket(trip: ticket)),
+            const SizedBox(height: 16),
+            Text('أيامك', style: text.bodySmall),
+            Text(order.days.map((d) => arabicWeekday(d.date)).join('، '), style: text.titleSmall),
             const SizedBox(height: 32),
             FilledButton(
               key: const Key('back-home'),
               onPressed: () => context.go('/'),
-              child: const Text('عودة للرئيسية'),
+              child: const Text('ارجع للرئيسية'),
             ),
           ],
         ),
@@ -75,56 +56,32 @@ class BookingDoneScreen extends ConsumerWidget {
   }
 }
 
-class _Celebration extends StatelessWidget {
-  const _Celebration();
+/// The ticket comes out of the machine's slot, once.
+class _PrintedTicket extends StatelessWidget {
+  const _PrintedTicket({required this.child});
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    const confetti = [
-      (Offset(-70, -50), MiaadColors.yellow, 0.6),
-      (Offset(70, -55), MiaadColors.info, -0.5),
-      (Offset(-85, 10), MiaadColors.paid, 0.2),
-      (Offset(85, 15), Color(0xFF8E5BD6), -0.3),
-      (Offset(-50, 60), MiaadColors.cancelled, 0.9),
-      (Offset(55, 62), MiaadColors.yellow, -0.8),
-    ];
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0.6, end: 1),
-      duration: const Duration(milliseconds: 450),
-      curve: Curves.easeOutBack,
-      builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
-      child: SizedBox(
-        height: 170,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            for (final (offset, color, angle) in confetti)
-              Transform.translate(
-                offset: offset,
-                child: Transform.rotate(
-                  angle: angle,
-                  child: Container(
-                    width: 6,
-                    height: 18,
-                    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
-                  ),
-                ),
-              ),
-            Container(
-              width: 120,
-              height: 120,
-              decoration: const BoxDecoration(color: MiaadColors.paidBg, shape: BoxShape.circle),
-              alignment: Alignment.center,
-              child: Container(
-                width: 84,
-                height: 84,
-                decoration: const BoxDecoration(color: MiaadColors.paid, shape: BoxShape.circle),
-                child: const Icon(Icons.check_rounded, color: Colors.white, size: 56),
-              ),
-            ),
-          ],
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          height: 12,
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          decoration: BoxDecoration(color: MiaadColors.ink, borderRadius: BorderRadius.circular(6)),
         ),
-      ),
+        ClipRect(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: still ? 0 : 1, end: 0),
+            duration: const Duration(milliseconds: 900),
+            curve: Curves.easeOutCubic,
+            builder: (context, t, child) => FractionalTranslation(translation: Offset(0, -t), child: child),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: child),
+          ),
+        ),
+      ],
     );
   }
 }

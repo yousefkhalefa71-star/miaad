@@ -18,18 +18,38 @@ class AccountScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('حسابي')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
           if (profile != null)
-            Card(
-              child: ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.person)),
-                title: Text(profile.fullName),
-                subtitle: Text('${profile.university}\n\u2066${displayEgyptianMobile(profile.phone)}\u2069'),
-                isThreeLine: true,
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 28,
+                    backgroundColor: MiaadColors.ink,
+                    child: Text(
+                      profile.fullName.characters.firstOrNull ?? '؟',
+                      style: miaadDisplay.copyWith(color: MiaadColors.amber, fontSize: 26),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(profile.fullName, style: Theme.of(context).textTheme.titleMedium),
+                        Text(
+                          '${profile.university}\n\u2066${displayEgyptianMobile(profile.phone)}\u2069',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-          const SizedBox(height: 16),
+          const Divider(),
           ListTile(
             key: const Key('whatsapp'),
             leading: const Icon(Icons.chat_outlined),

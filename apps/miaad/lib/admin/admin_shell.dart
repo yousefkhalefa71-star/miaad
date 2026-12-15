@@ -4,6 +4,7 @@ import 'package:miaad_core/miaad_core.dart';
 
 import '../data/providers.dart';
 import '../data/supabase_repository.dart';
+import '../widgets/ui.dart';
 import 'data/money.dart' show liveChangesProvider, liveRefundsProvider, liveWeekProvider;
 import 'data/staff_session.dart';
 import 'screens/bookings_screen.dart';
@@ -82,7 +83,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
         children: [
           Container(
             width: wide ? 230 : 76,
-            color: MiaadColors.navy,
+            color: MiaadColors.ink,
             child: SafeArea(
               child: Column(
                 children: [
@@ -91,14 +92,9 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                     child: Row(
                       mainAxisAlignment: wide ? MainAxisAlignment.start : MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.directions_bus_rounded, color: MiaadColors.yellow, size: 30),
+                        Wordmark(size: wide ? 30 : 20),
                         if (wide) ...[
                           const SizedBox(width: 8),
-                          const Text(
-                            'ميعاد',
-                            style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
-                          ),
-                          const SizedBox(width: 6),
                           Flexible(
                             child: Text(
                               'الإدارة',
@@ -134,10 +130,10 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                             margin: const EdgeInsets.only(top: 4, bottom: 8),
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                             decoration: BoxDecoration(
-                              color: MiaadColors.yellow.withValues(alpha: 0.2),
+                              color: MiaadColors.amber.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: Text(me.role.label, style: const TextStyle(color: MiaadColors.yellow, fontSize: 12)),
+                            child: Text(me.role.label, style: const TextStyle(color: MiaadColors.amber, fontSize: 12)),
                           ),
                         ],
                         IconButton(
@@ -203,10 +199,11 @@ class _SideItem extends StatelessWidget {
         selected: selected,
         label: wide ? null : label,
         child: Material(
-          color: selected ? Colors.white.withValues(alpha: 0.14) : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
+          color: selected ? Colors.white.withValues(alpha: 0.1) : Colors.transparent,
+          shape: selected
+              ? const BorderDirectional(start: BorderSide(color: MiaadColors.amber, width: 3))
+              : const Border(),
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
             onTap: onTap,
             child: Tooltip(
               message: wide ? '' : label,
@@ -215,7 +212,7 @@ class _SideItem extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: wide ? MainAxisAlignment.start : MainAxisAlignment.center,
                   children: [
-                    Icon(icon, color: color, size: 22),
+                    Icon(icon, color: selected ? MiaadColors.amber : color, size: 22),
                     if (wide) ...[
                       const SizedBox(width: 12),
                       Expanded(

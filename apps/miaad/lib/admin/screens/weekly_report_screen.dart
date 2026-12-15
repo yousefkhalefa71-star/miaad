@@ -49,7 +49,7 @@ class WeeklyReportScreen extends ConsumerWidget {
           if (load?.error case final e?)
             Text(messageForRpcError('$e'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
           Wrap(
-            spacing: 16,
+            spacing: 24,
             runSpacing: 16,
             children: [
               _Stat('المحصّل', egp(report.collected)),
@@ -135,6 +135,7 @@ class WeeklyReportScreen extends ConsumerWidget {
   }
 }
 
+/// A label over a big amount; the margin gets an amber line under it.
 class _Stat extends StatelessWidget {
   const _Stat(this.label, this.value, {this.highlight = false});
   final String label;
@@ -143,22 +144,20 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: 220,
-      child: Card(
-        color: highlight ? scheme.primaryContainer : null,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: Theme.of(context).textTheme.bodySmall),
-              const SizedBox(height: 4),
-              Text(value, style: Theme.of(context).textTheme.headlineSmall),
-            ],
-          ),
-        ),
+    return Container(
+      constraints: const BoxConstraints(minWidth: 180),
+      padding: const EdgeInsetsDirectional.only(end: 24),
+      decoration: const BoxDecoration(
+        border: BorderDirectional(end: BorderSide(color: MiaadColors.line)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+          Text(value, style: miaadDisplay.copyWith(fontSize: 32, height: 1.25)),
+          if (highlight) Container(width: 48, height: 3, color: MiaadColors.amber),
+        ],
       ),
     );
   }

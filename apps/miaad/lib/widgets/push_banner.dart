@@ -21,7 +21,6 @@ class PushBanner extends ConsumerWidget {
         key: const Key('enable-push'),
         icon: Icons.notifications_active_outlined,
         color: MiaadColors.info,
-        background: MiaadColors.infoBg,
         text: 'دوس هنا وفعّل الإشعارات، عشان يوصلك تأكيد الدفع وتذكير الخميس حتى والتطبيق مقفول.',
         onTap: () async {
           try {
@@ -39,14 +38,12 @@ class PushBanner extends ConsumerWidget {
       'denied' when explain => const NoticeBanner(
         icon: Icons.notifications_off_outlined,
         color: MiaadColors.muted,
-        background: MiaadColors.background,
         text: 'الإشعارات مقفولة من الإعدادات. افتحها من هناك لو عاوزها توصلك والتطبيق مقفول.',
       ),
       // Only the iPhone browser needs this; the Android app is set up in the build.
       'unsupported' when explain && kIsWeb => const NoticeBanner(
         icon: Icons.ios_share,
         color: MiaadColors.muted,
-        background: MiaadColors.background,
         text: 'على الآيفون: من زرار المشاركة اختار "إضافة إلى الشاشة الرئيسية"، وافتح ميعاد من هناك عشان الإشعارات توصلك.',
       ),
       _ => const SizedBox.shrink(),

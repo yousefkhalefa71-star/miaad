@@ -28,13 +28,13 @@
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
-        <!-- Phone notifications: small white icon in the status bar, in Miaad's navy. -->
+        <!-- Phone notifications: small white icon in the status bar, in Miaad's indigo. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@drawable/ic_notification" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_color"
-            android:resource="@color/navy" />
+            android:resource="@color/ink" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

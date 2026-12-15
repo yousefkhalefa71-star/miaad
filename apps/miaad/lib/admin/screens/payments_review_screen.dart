@@ -131,7 +131,8 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
     final details = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('${egp(r.amount)} — ${r.student}', style: text.titleMedium),
+        Text(egp(r.amount), style: miaadDisplay.copyWith(fontSize: 30, height: 1.2)),
+        Text(r.student, style: text.titleMedium),
         if (r.days > 0) _DaysLine(days: r.days, amount: r.amount),
         Text('${r.code} · ${r.method.label}${r.ref.isEmpty ? '' : ' · رقم العملية ${r.ref}'}', style: text.bodySmall),
         if (r.proofPath case final path?)
@@ -162,7 +163,11 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
         : Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              OutlinedButton(onPressed: () => _reject(r), child: const Text('رفض')),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: MiaadColors.cancelled),
+                onPressed: () => _reject(r),
+                child: const Text('رفض'),
+              ),
               const SizedBox(width: 8),
               FilledButton(
                 onPressed: () async {
@@ -174,10 +179,12 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
               ),
             ],
           );
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: MiaadColors.line)),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         child: LayoutBuilder(
           builder: (context, c) => c.maxWidth < 480
               ? Column(
@@ -278,6 +285,7 @@ class _RejectDialogState extends State<_RejectDialog> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
         FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: MiaadColors.cancelled, foregroundColor: Colors.white),
           onPressed: _reason == null ? null : () => Navigator.pop(context, _reason),
           child: const Text('ارفض'),
         ),

@@ -7,7 +7,7 @@ import '../data/providers.dart';
 import 'account_pages.dart';
 import '../data/trips.dart';
 import '../widgets/cancel_day.dart';
-import '../widgets/ui.dart';
+import '../widgets/trip_ticket.dart';
 
 class TripDetailsScreen extends ConsumerWidget {
   const TripDetailsScreen({super.key, required this.orderId, required this.date});
@@ -31,36 +31,19 @@ class TripDetailsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('تفاصيل الرحلة')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
-          Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                InfoRow(icon: Icons.calendar_today_outlined, value: arabicDayMonth(trip.date)),
-                const SizedBox(height: 14),
-                InfoRow(icon: Icons.schedule, label: 'التحرك', value: arabicClock(trip.stop.departure)),
-                const SizedBox(height: 14),
-                InfoRow(
-                  icon: Icons.location_on,
-                  label: 'نقطة الركوب',
-                  value: '${trip.stop.name} — ${trip.stop.zoneName}',
-                ),
-                if (slot != null) ...[
-                  const SizedBox(height: 14),
-                  InfoRow(
-                    icon: Icons.u_turn_left,
-                    label: 'الرجوع من الأكاديمية',
-                    value: slot.requiresFullVehicle ? '${slot.label} (لو العربية كملت، وإلا ٤:٠٠)' : slot.label,
-                  ),
-                ],
-                const SizedBox(height: 20),
-                Center(child: StatusPill.forTrip(trip.status, large: true)),
-              ],
+          TripTicket(trip: trip),
+          const SizedBox(height: 8),
+          _Line(icon: Icons.place_outlined, label: 'نقطة الركوب', value: trip.stop.name),
+          if (slot != null)
+            _Line(
+              icon: Icons.u_turn_left,
+              label: 'الرجوع من الأكاديمية',
+              value: slot.requiresFullVehicle ? '${slot.label} (لو العربية كملت، وإلا ٤:٠٠)' : slot.label,
             ),
-          ),
           const SizedBox(height: 20),
-          Text('تعليمات مهمة:', style: text.titleMedium),
+          Text('قبل ما تنزل', style: text.titleMedium),
           const SizedBox(height: 8),
           for (final line in const [
             'خليك في نقطة الركوب قبل الميعاد بـ ٥ دقايق.',
@@ -73,8 +56,8 @@ class TripDetailsScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Padding(
-                    padding: EdgeInsets.only(top: 8),
-                    child: Icon(Icons.circle, size: 6, color: MiaadColors.navy),
+                    padding: EdgeInsets.only(top: 9),
+                    child: Icon(Icons.circle, size: 6, color: MiaadColors.amber),
                   ),
                   const SizedBox(width: 10),
                   Expanded(child: Text(line)),
@@ -87,24 +70,21 @@ class TripDetailsScreen extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: 10),
               child: FilledButton.icon(
                 onPressed: () => context.go('/pay/${trip.order.id}'),
-                style: FilledButton.styleFrom(backgroundColor: MiaadColors.yellow, foregroundColor: MiaadColors.navy),
                 icon: const Icon(Icons.payments_outlined),
                 label: const Text('ادفع حجز الأسبوع'),
               ),
             ),
-          FilledButton.icon(
-            onPressed: () => openSupportWhatsapp(context, ref),
-            icon: const Icon(Icons.phone_outlined),
-            label: const Text('تواصل معنا'),
-          ),
-          const SizedBox(height: 10),
           OutlinedButton.icon(
-            onPressed: () => context.push('/account/complaint'),
-            icon: const Icon(Icons.warning_amber_rounded),
-            label: const Text('إبلاغ عن مشكلة'),
+            onPressed: () => openSupportWhatsapp(context, ref),
+            icon: const Icon(Icons.chat_outlined),
+            label: const Text('كلّمنا على واتساب'),
           ),
-          if (cancellable) ...[
-            const SizedBox(height: 10),
+          TextButton.icon(
+            onPressed: () => context.push('/account/complaint'),
+            icon: const Icon(Icons.flag_outlined),
+            label: const Text('بلّغ عن مشكلة'),
+          ),
+          if (cancellable)
             TextButton.icon(
               key: Key('cancel-${trip.date.weekday}'),
               style: TextButton.styleFrom(foregroundColor: MiaadColors.cancelled),
@@ -114,10 +94,44 @@ class TripDetailsScreen extends ConsumerWidget {
                 }
               },
               icon: const Icon(Icons.event_busy),
-              label: const Text('إلغاء اليوم ده'),
+              label: const Text('الغي اليوم ده'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Line extends StatelessWidget {
+  const _Line({required this.icon, required this.label, required this.value});
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: MiaadColors.line)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, color: MiaadColors.ink, size: 22),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: text.bodySmall),
+                  Text(value, style: text.titleSmall),
+                ],
+              ),
             ),
           ],
-        ],
+        ),
       ),
     );
   }

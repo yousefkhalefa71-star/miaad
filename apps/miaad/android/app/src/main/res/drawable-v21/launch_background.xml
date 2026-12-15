@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Miaad's navy with the icon while the app starts, instead of a white screen. -->
+<!-- Miaad's indigo with the icon while the app starts, instead of a white screen. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/navy" />
+    <item android:drawable="@color/ink" />
     <item>
         <bitmap android:gravity="center" android:src="@mipmap/ic_launcher" />
     </item>
