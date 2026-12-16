@@ -44,6 +44,10 @@ class SupabaseBookingRepository implements BookingRepository {
   /// Set when the signed-in user is in the staff table (role comes from there).
   StaffMember? currentStaff;
 
+  /// Fires when the staff row was read again after the database said "forbidden"
+  /// (removed from staff, or a new role), so the admin screens follow at once.
+  final staffRoleChanges = StreamController<void>.broadcast();
+
   GoTrueClient get _auth => _db.auth;
 
   /// Loads the profile for a session restored from the device.
@@ -102,6 +106,10 @@ class SupabaseBookingRepository implements BookingRepository {
     try {
       return await call();
     } on PostgrestException catch (e) {
+      if (e.message == 'forbidden' && currentStaff != null) {
+        await _loadProfile();
+        staffRoleChanges.add(null);
+      }
       throw RepositoryException(e.message);
     } on StorageException catch (e) {
       throw RepositoryException(e.statusCode == '413' ? 'proof_too_big' : 'upload_failed');
@@ -316,12 +324,16 @@ class SupabaseBookingRepository implements BookingRepository {
   @override
   Stream<void> notificationChanges() {
     final out = StreamController<void>();
+    final uid = _auth.currentUser?.id;
+    if (uid == null) return out.stream;
     final channel = _db
         .channel('my-notifications')
         .onPostgresChanges(
           event: PostgresChangeEvent.insert,
           schema: 'public',
           table: 'notifications',
+          // Only this student's rows: without it every insert is checked against every open app.
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'student_id', value: uid),
           callback: (_) => out.add(null),
         )
         .subscribe();

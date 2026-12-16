@@ -150,7 +150,14 @@ final staffDirectoryProvider = NotifierProvider<StaffDirectoryNotifier, List<Sta
 class StaffSessionNotifier extends Notifier<String?> {
   @override
   String? build() => switch (ref.watch(repositoryProvider)) {
-    final SupabaseBookingRepository r => r.currentStaff?.id,
+    final SupabaseBookingRepository r => () {
+      final changes = r.staffRoleChanges.stream.listen((_) {
+        ref.invalidate(staffDirectoryProvider);
+        ref.invalidateSelf();
+      });
+      ref.onDispose(changes.cancel);
+      return r.currentStaff?.id;
+    }(),
     _ => null,
   };
 

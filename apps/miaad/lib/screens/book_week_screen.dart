@@ -22,16 +22,19 @@ class _BookWeekScreenState extends ConsumerState<BookWeekScreen> {
   bool _prefilled = false;
   bool _saving = false;
 
-  void _prefill() {
+  /// Last order's stop and days, skipping a stop or return time that was closed since.
+  void _prefill(List<Stop> stops, List<ReturnSlot> slots) {
     if (_prefilled) return;
     _prefilled = true;
     final last = ref.read(lastOrderProvider);
     if (last == null) return;
-    _stop = last.stop;
+    if (stops.contains(last.stop)) _stop = last.stop;
     if (widget.prefillFromLastWeek) {
       final booked = {for (final d in ref.read(bookedDaysProvider)) d.weekday};
       for (final d in last.days) {
-        if (!booked.contains(d.date.weekday)) _selected[d.date.weekday] = d.returnSlotId;
+        if (!booked.contains(d.date.weekday) && slots.any((s) => s.id == d.returnSlotId)) {
+          _selected[d.date.weekday] = d.returnSlotId;
+        }
       }
     }
   }
@@ -86,7 +89,7 @@ class _BookWeekScreenState extends ConsumerState<BookWeekScreen> {
       appBar: AppBar(title: const Text('حجز الأسبوع')),
       body: switch ((stops, slots)) {
         (AsyncData(value: final stopList), AsyncData(value: final slotList)) => () {
-          _prefill();
+          _prefill(stopList, slotList);
           final mainSlot = slotList.firstWhere((s) => s.isMain);
           final days = operatingDays(week);
           final chosen = days.where((d) => _selected.containsKey(d.weekday)).toList();

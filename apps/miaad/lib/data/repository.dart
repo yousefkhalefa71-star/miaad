@@ -93,7 +93,6 @@ abstract interface class BookingRepository {
   /// Each point is its own zone, named by position ("المحطة ١" …).
   Future<void> staffSavePickupPoints(List<PickupPoint> points);
 
-  /// Trips today that the signed-in student leads as captain.
   /// Trips the student rides today, earliest first.
   Future<List<TodayTrip>> myTripsToday();
 
