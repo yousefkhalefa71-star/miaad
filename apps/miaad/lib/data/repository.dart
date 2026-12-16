@@ -94,7 +94,8 @@ abstract interface class BookingRepository {
   Future<void> staffSavePickupPoints(List<PickupPoint> points);
 
   /// Trips today that the signed-in student leads as captain.
-  Future<List<String>> myCaptainTripsToday();
+  /// Trips the student rides today, earliest first.
+  Future<List<TodayTrip>> myTripsToday();
 
   /// The captain (on the trip day) or staff: the trip and its riders.
   Future<Trip> captainTrip(String tripId);
@@ -157,6 +158,7 @@ class DemoBookingRepository implements BookingRepository {
   /// Demo: this number signs in as a student who captains today's morning trip.
   static const demoCaptainPhone = '+201000000009';
   late final _trips = _demoTrips();
+  final _departedAt = <String, DateTime>{};
 
   var _stops = const [
     Stop(id: 's1', name: 'شبين القناطر — بجوار المحكمة', zoneName: 'المحطة ١', departure: '08:00', isStart: true),
@@ -497,10 +499,19 @@ class DemoBookingRepository implements BookingRepository {
   }
 
   @override
-  Future<List<String>> myCaptainTripsToday() async => [
-    if (_login == demoCaptainPhone)
-      for (final t in _trips)
-        if (t.captainId == 'cap') t.id,
+  Future<List<TodayTrip>> myTripsToday() async => [
+    for (final t in _trips)
+      if (t.riders.any((r) => '+${r.phone}' == _login))
+        TodayTrip(
+          id: t.id,
+          toCampus: t.toCampus,
+          departs: t.departs,
+          phase: t.phase,
+          isCaptain: t.riders.any((r) => r.studentId == t.captainId && '+${r.phone}' == _login),
+          departedAt: _departedAt[t.id],
+          // Demo riders board at the start point, so the vehicle reaches them as it leaves.
+          eta: t.toCampus ? _departedAt[t.id] : null,
+        ),
   ];
 
   @override
@@ -518,6 +529,7 @@ class DemoBookingRepository implements BookingRepository {
   Future<void> tripEvent(String tripId, {required bool departed}) async {
     final i = _trip(tripId);
     _trips[i] = _trips[i].copyWith(phase: departed ? TripPhase.departed : TripPhase.arrived);
+    if (departed) _departedAt[tripId] = _clock();
   }
 
   @override

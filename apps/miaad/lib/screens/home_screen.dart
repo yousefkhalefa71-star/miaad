@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../config.dart';
 import '../data/providers.dart';
 import '../data/trips.dart';
+import '../data/captain.dart';
 import 'captain_screen.dart';
 import '../widgets/push_banner.dart';
 import '../widgets/trip_ticket.dart';
@@ -30,7 +31,12 @@ class HomeScreen extends ConsumerWidget {
     final firstName = profile?.fullName.split(' ').first ?? '';
     final text = Theme.of(context).textTheme;
 
-    final captainTrips = ref.watch(captainTripsTodayProvider).value ?? const <String>[];
+    final todayTrips = ref.watch(todayTripsProvider).value ?? const <TodayTrip>[];
+    final captainTrips = [
+      for (final t in todayTrips)
+        if (t.isCaptain) t.id,
+    ];
+    final riding = todayTrips.where((t) => !t.isCaptain && t.phase != TripPhase.arrived).firstOrNull;
     final hour = ref.watch(clockProvider)().hour;
     final greeting = hour < 12 ? 'صباح الخير' : 'مساء الخير';
 
@@ -55,6 +61,15 @@ class HomeScreen extends ConsumerWidget {
                           context.go('/trips/${next.order.id}/${next.date.toIso8601String().substring(0, 10)}'),
                     ),
                   const SizedBox(height: 20),
+                  if (riding != null) ...[
+                    NoticeBanner(
+                      key: const Key('where-van'),
+                      icon: Icons.airport_shuttle_outlined,
+                      color: riding.phase == TripPhase.departed ? MiaadColors.paid : MiaadColors.ink,
+                      text: whereIsTheVan(riding),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   for (final id in captainTrips) ...[
                     NoticeBanner(
                       key: Key('captain-$id'),
@@ -220,4 +235,19 @@ class _Header extends StatelessWidget {
       ),
     );
   }
+}
+
+/// «العربية فين؟» in one line, from what the captain pressed.
+/// shortcut: timetable estimate, not GPS; add live location if riders need more.
+String whereIsTheVan(TodayTrip t) {
+  String clock(DateTime d) =>
+      arabicClock('${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}');
+  final van = t.toCampus ? 'العربية' : 'عربية الرجوع';
+  final left = t.departedAt;
+  if (t.phase == TripPhase.planned || left == null) return '$van لسه ماتحركتش · ميعادها ${arabicClock(t.departs)}';
+  if (!t.toCampus) return '$van اتحركت من الأكاديمية ${clock(left)}';
+  final eta = t.eta;
+  return eta == null
+      ? '$van اتحركت ${clock(left)} وجاية في السكة'
+      : '$van اتحركت ${clock(left)} · هتوصلك حوالي ${clock(eta)}';
 }

@@ -8,11 +8,12 @@ import '../data/captain.dart';
 import '../data/providers.dart';
 import '../widgets/ui.dart';
 
-/// Trips the signed-in student captains today (usually none).
-final captainTripsTodayProvider = FutureProvider<List<String>>((ref) {
+/// Trips the signed-in student rides today: captain banners and «العربية فين؟».
+final todayTripsProvider = FutureProvider<List<TodayTrip>>((ref) {
   ref.watch(authProvider);
-  ref.watch(notificationTickProvider); // staff naming a captain sends a notification
-  return ref.watch(repositoryProvider).myCaptainTripsToday();
+  // Naming a captain and a vehicle leaving both send a notification.
+  ref.watch(notificationTickProvider);
+  return ref.watch(repositoryProvider).myTripsToday();
 });
 
 /// The captain's checklist: who got on, "we left", "we arrived", and "there's a problem".

@@ -133,6 +133,17 @@ StaffOrder staffOrderFromRow(Row r) {
   );
 }
 
+/// `my_trips_today` row → [TodayTrip].
+TodayTrip todayTripFromJson(Map<String, dynamic> r) => TodayTrip(
+  id: r['trip_id'] as String,
+  toCampus: r['direction'] == 'to_campus',
+  departs: (r['departs_at'] as String).substring(0, 5),
+  phase: TripPhase.values.asNameMap()[r['status']] ?? TripPhase.planned,
+  isCaptain: r['is_captain'] == true,
+  departedAt: r['departed_at'] == null ? null : DateTime.parse(r['departed_at'] as String).toLocal(),
+  eta: r['eta'] == null ? null : DateTime.parse(r['eta'] as String).toLocal(),
+);
+
 /// `captain_trip` JSON → [Trip].
 Trip tripFromJson(Map<String, dynamic> t) => Trip(
   id: t['trip_id'] as String,

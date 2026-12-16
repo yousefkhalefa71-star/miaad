@@ -6,6 +6,7 @@ import 'package:miaad_app/data/captain.dart';
 import 'package:miaad_app/data/models.dart';
 import 'package:miaad_app/data/providers.dart';
 import 'package:miaad_app/data/repository.dart';
+import 'package:miaad_app/screens/home_screen.dart';
 import 'package:miaad_core/miaad_core.dart';
 
 /// The captain's checklist, the captain rules, and suspending a student.
@@ -54,7 +55,28 @@ void main() {
     expect(find.byKey(const Key('captain-t-am')), findsOneWidget);
     final other = DemoBookingRepository(clock: () => now);
     await other.signUp(fullName: 'سارة السيد', phone: '01012345678', password: 'sara-2027', university: 'الشروق');
-    expect(await other.myCaptainTripsToday(), isEmpty);
+    expect(await other.myTripsToday(), isEmpty);
+  });
+
+  testWidgets('a rider sees where the vehicle is', (tester) async {
+    // The demo captain also rides the return trip, as a plain rider.
+    final repo = await signIn(tester, '01000000009');
+    expect(find.text('عربية الرجوع لسه ماتحركتش · ميعادها ٤:٠٠ م'), findsOneWidget);
+    await repo.tripEvent('t-pm', departed: true);
+    expect((await repo.myTripsToday()).last.departedAt, now);
+
+    final left = DateTime(2027, 2, 3, 8, 2);
+    TodayTrip am({DateTime? eta}) => TodayTrip(
+      id: 't',
+      toCampus: true,
+      departs: '08:00',
+      phase: TripPhase.departed,
+      isCaptain: false,
+      departedAt: left,
+      eta: eta,
+    );
+    expect(whereIsTheVan(am(eta: DateTime(2027, 2, 3, 8, 7))), 'العربية اتحركت ٨:٠٢ ص · هتوصلك حوالي ٨:٠٧ ص');
+    expect(whereIsTheVan(am()), 'العربية اتحركت ٨:٠٢ ص وجاية في السكة');
   });
 
   test('the captain must ride the trip; a suspended student cannot book', () async {

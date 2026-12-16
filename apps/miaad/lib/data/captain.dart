@@ -68,6 +68,31 @@ class Trip {
   );
 }
 
+/// A trip the signed-in student rides today, for «العربية فين؟» and the captain banner.
+class TodayTrip {
+  const TodayTrip({
+    required this.id,
+    required this.toCampus,
+    required this.departs,
+    required this.phase,
+    required this.isCaptain,
+    this.departedAt,
+    this.eta,
+  });
+
+  final String id;
+  final bool toCampus;
+
+  /// "HH:MM" from the timetable.
+  final String departs;
+  final TripPhase phase;
+  final bool isCaptain;
+  final DateTime? departedAt;
+
+  /// About when a morning vehicle that left reaches the student's stop.
+  final DateTime? eta;
+}
+
 class StudentRow {
   const StudentRow({
     required this.id,

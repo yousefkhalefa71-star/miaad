@@ -403,12 +403,9 @@ class SupabaseBookingRepository implements BookingRepository {
   );
 
   @override
-  Future<List<String>> myCaptainTripsToday() => _guard(() async {
+  Future<List<TodayTrip>> myTripsToday() => _guard(() async {
     final rows = await _db.rpc<List<dynamic>>('my_trips_today');
-    return [
-      for (final r in rows)
-        if (r['is_captain'] == true) r['trip_id'] as String,
-    ];
+    return [for (final r in rows) todayTripFromJson(r as Map<String, dynamic>)];
   });
 
   @override
