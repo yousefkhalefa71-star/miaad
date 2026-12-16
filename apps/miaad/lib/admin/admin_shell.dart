@@ -16,6 +16,8 @@ import 'screens/pickup_points_screen.dart';
 import 'screens/prices_screen.dart';
 import 'screens/refunds_screen.dart';
 import 'screens/staff_screen.dart';
+import 'screens/students_screen.dart';
+import 'screens/trips_screen.dart';
 import 'screens/weekly_report_screen.dart';
 
 /// The staff side of the app. The router only opens it for a signed-in,
@@ -36,6 +38,8 @@ class _AdminShellState extends ConsumerState<AdminShell> {
     (Icons.home_rounded, 'لوحة التحكم', DashboardScreen(), Permission.viewDashboard),
     (Icons.payments_outlined, 'الدفع', PaymentsReviewScreen(), Permission.reviewPayments),
     (Icons.event_note_outlined, 'الحجوزات', BookingsScreen(), Permission.viewBookingsAndManifests),
+    (Icons.directions_bus_outlined, 'رحلات اليوم', TripsScreen(), Permission.viewBookingsAndManifests),
+    (Icons.school_outlined, 'الطلاب', StudentsScreen(), Permission.viewBookingsAndManifests),
     (Icons.forum_outlined, 'رسائل الطلاب', MessagesScreen(), Permission.viewBookingsAndManifests),
     (Icons.undo, 'الاستردادات', RefundsScreen(), Permission.payOutPolicyRefund),
     (Icons.airport_shuttle_outlined, 'خطة العربيات', FleetPlanScreen(), Permission.viewFleetPlan),
@@ -56,7 +60,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
     });
     // Signed out or suspended: the router is about to leave this page.
     if (me == null) return const SizedBox.shrink();
-    // Payments, refunds, the weekly report, student messages and pickup points read the database; the rest show demo data.
+    // Every page but staff reads the database.
     // shortcut: staff are added with SQL (docs/supabase-setup.md step 6) until the staff page uses the staff RPCs.
     final live = ref.watch(repositoryProvider) is SupabaseBookingRepository;
     const livePages = {
@@ -69,6 +73,8 @@ class _AdminShellState extends ConsumerState<AdminShell> {
       WeeklyReportScreen,
       PickupPointsScreen,
       PricesScreen,
+      TripsScreen,
+      StudentsScreen,
     };
     final pages = [
       for (final p in _pages)
@@ -106,15 +112,22 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                       ],
                     ),
                   ),
-                  for (final (i, (icon, label, _, _)) in pages.indexed)
-                    _SideItem(
-                      icon: icon,
-                      label: label,
-                      selected: i == index,
-                      wide: wide,
-                      onTap: () => setState(() => _index = i),
+                  // Scrolls on short screens; the account block stays at the bottom.
+                  Expanded(
+                    child: ListView(
+                      padding: EdgeInsets.zero,
+                      children: [
+                        for (final (i, (icon, label, _, _)) in pages.indexed)
+                          _SideItem(
+                            icon: icon,
+                            label: label,
+                            selected: i == index,
+                            wide: wide,
+                            onTap: () => setState(() => _index = i),
+                          ),
+                      ],
                     ),
-                  const Spacer(),
+                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
                     child: Column(

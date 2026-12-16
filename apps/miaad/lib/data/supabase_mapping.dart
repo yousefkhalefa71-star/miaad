@@ -1,5 +1,6 @@
 import 'package:miaad_core/miaad_core.dart';
 
+import 'captain.dart';
 import 'models.dart';
 import 'repository.dart' show StaffOrder;
 
@@ -131,3 +132,23 @@ StaffOrder staffOrderFromRow(Row r) {
           ),
   );
 }
+
+/// `captain_trip` JSON → [Trip].
+Trip tripFromJson(Map<String, dynamic> t) => Trip(
+  id: t['trip_id'] as String,
+  toCampus: t['direction'] == 'to_campus',
+  label: t['label'] as String,
+  departs: (t['departs_at'] as String).substring(0, 5),
+  phase: TripPhase.values.asNameMap()[t['status']] ?? TripPhase.planned,
+  riders: [
+    for (final p in t['passengers'] as List<dynamic>)
+      Rider(
+        bookingId: p['booking_id'] as String,
+        studentId: p['student_id'] as String,
+        name: p['name'] as String,
+        phone: p['phone'] as String,
+        stop: p['stop'] as String,
+        attendance: Attendance.values.byName(p['attendance'] as String),
+      ),
+  ],
+);

@@ -27,7 +27,9 @@ String? normalizeEgyptianMobile(String input) {
 
 /// "+201012345678" → "010 1234 5678"
 String displayEgyptianMobile(String e164) {
-  final local = e164.startsWith('+2') ? e164.substring(2) : e164;
+  // Accepts "+2010…" and the stored form without "+" ("2010…").
+  final digits = e164.startsWith('+') ? e164.substring(1) : e164;
+  final local = digits.length == 12 && digits.startsWith('20') ? digits.substring(1) : digits;
   if (local.length != 11) return e164;
   return '${local.substring(0, 3)} ${local.substring(3, 7)} ${local.substring(7)}';
 }

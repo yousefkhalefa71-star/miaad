@@ -10,6 +10,7 @@ import 'screens/account_screen.dart';
 import 'screens/book_week_screen.dart';
 import 'screens/booking_done_screen.dart';
 import 'screens/trip_details_screen.dart';
+import 'screens/captain_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/my_bookings_screen.dart';
 import 'screens/notifications_screen.dart';
@@ -34,7 +35,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (path == '/privacy') return null; // linked from the sign-up consent too
       return switch (stage) {
         AuthStage.signedOut => _signInPaths.contains(path) ? null : '/welcome',
-        AuthStage.staff => path == '/admin' ? null : '/admin',
+        AuthStage.staff => path == '/admin' || path.startsWith('/captain/') ? null : '/admin',
         AuthStage.needsProfile => path == '/register' ? null : '/register',
         AuthStage.ready => (_signInPaths.contains(path) || path == '/register' || path == '/admin') ? '/' : null,
       };
@@ -45,6 +46,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/register', pageBuilder: (context, state) => _page(state, const RegisterScreen())),
       GoRoute(path: '/privacy', pageBuilder: (context, state) => _page(state, const PrivacyScreen())),
       GoRoute(path: '/notifications', pageBuilder: (context, state) => _page(state, const NotificationsScreen())),
+      GoRoute(
+        path: '/captain/:tripId',
+        pageBuilder: (context, state) => _page(state, CaptainScreen(tripId: state.pathParameters['tripId']!)),
+      ),
       GoRoute(path: '/admin', pageBuilder: (context, state) => _page(state, const _Admin())),
       GoRoute(
         path: '/done/:orderId',

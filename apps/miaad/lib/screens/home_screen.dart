@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../config.dart';
 import '../data/providers.dart';
 import '../data/trips.dart';
+import 'captain_screen.dart';
 import '../widgets/push_banner.dart';
 import '../widgets/trip_ticket.dart';
 import '../widgets/ui.dart';
@@ -29,6 +30,7 @@ class HomeScreen extends ConsumerWidget {
     final firstName = profile?.fullName.split(' ').first ?? '';
     final text = Theme.of(context).textTheme;
 
+    final captainTrips = ref.watch(captainTripsTodayProvider).value ?? const <String>[];
     final hour = ref.watch(clockProvider)().hour;
     final greeting = hour < 12 ? 'صباح الخير' : 'مساء الخير';
 
@@ -53,6 +55,16 @@ class HomeScreen extends ConsumerWidget {
                           context.go('/trips/${next.order.id}/${next.date.toIso8601String().substring(0, 10)}'),
                     ),
                   const SizedBox(height: 20),
+                  for (final id in captainTrips) ...[
+                    NoticeBanner(
+                      key: Key('captain-$id'),
+                      icon: Icons.airport_shuttle_outlined,
+                      color: MiaadColors.ink,
+                      text: 'انت كابتن رحلة النهارده. دوس هنا وافتح كشف الركاب.',
+                      onTap: () => context.push('/captain/$id'),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   if (ref.watch(newAndroidVersionProvider).value ?? false) ...[
                     NoticeBanner(
                       key: const Key('update-app'),

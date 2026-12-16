@@ -8,6 +8,7 @@ import '../admin/data/admin_data.dart' show PriceRule, ReturnTime, VehicleRate, 
 import '../admin/data/money.dart';
 import '../admin/data/staff_session.dart' show StaffMember;
 
+import 'captain.dart';
 import 'models.dart';
 import 'repository.dart';
 import 'supabase_mapping.dart';
@@ -398,6 +399,78 @@ class SupabaseBookingRepository implements BookingRepository {
           for (final p in points) {'id': p.id, 'name': p.name.trim(), 'departure': p.departure, 'is_start': p.isStart},
         ],
       },
+    ),
+  );
+
+  @override
+  Future<List<String>> myCaptainTripsToday() => _guard(() async {
+    final rows = await _db.rpc<List<dynamic>>('my_trips_today');
+    return [
+      for (final r in rows)
+        if (r['is_captain'] == true) r['trip_id'] as String,
+    ];
+  });
+
+  @override
+  Future<Trip> captainTrip(String tripId) => _guard(() async {
+    final t = await _db.rpc<Map<String, dynamic>>('captain_trip', params: {'p_trip': tripId});
+    return tripFromJson(t);
+  });
+
+  @override
+  Future<void> markAttendance(String tripId, String bookingId, Attendance attendance) => _guard(
+    () => _db.rpc<dynamic>(
+      'mark_attendance',
+      params: {'p_trip': tripId, 'p_booking': bookingId, 'p_attendance': attendance.name},
+    ),
+  );
+
+  @override
+  Future<void> tripEvent(String tripId, {required bool departed}) => _guard(
+    () => _db.rpc<dynamic>('trip_event', params: {'p_trip': tripId, 'p_event': departed ? 'departed' : 'arrived'}),
+  );
+
+  @override
+  Future<void> reportTripIssue(String tripId, String kind, String? note) =>
+      _guard(() => _db.rpc<dynamic>('report_trip_issue', params: {'p_trip': tripId, 'p_kind': kind, 'p_note': note}));
+
+  @override
+  Future<List<Trip>> staffDayTrips(DateTime date) => _guard(() async {
+    await _db.rpc<dynamic>('build_day_trips', params: {'p_date': formatDate(date)});
+    final rows = await _db.rpc<List<dynamic>>('day_trips', params: {'p_date': formatDate(date)});
+    // One read per trip: a day has a handful of trips.
+    return [
+      for (final r in rows)
+        (await captainTrip(r['trip_id'] as String)).copyWith(captainId: () => r['captain_id'] as String?),
+    ];
+  });
+
+  @override
+  Future<void> staffSetTripCaptain(String tripId, String? studentId) =>
+      _guard(() => _db.rpc<dynamic>('set_trip_captain', params: {'p_trip': tripId, 'p_student': studentId}));
+
+  @override
+  Future<List<StudentRow>> staffStudents() => _guard(() async {
+    final rows = await _db.rpc<List<dynamic>>('staff_students');
+    return [
+      for (final r in rows)
+        StudentRow(
+          id: r['id'] as String,
+          name: r['full_name'] as String,
+          phone: r['phone'] as String,
+          university: r['university'] as String,
+          active: r['status'] == 'active',
+          joined: DateTime.parse(r['created_at'] as String),
+          upcoming: r['upcoming'] as int,
+        ),
+    ];
+  });
+
+  @override
+  Future<void> staffSetStudentActive(String studentId, bool active) => _guard(
+    () => _db.rpc<dynamic>(
+      'set_student_status',
+      params: {'p_student': studentId, 'p_status': active ? 'active' : 'suspended'},
     ),
   );
 

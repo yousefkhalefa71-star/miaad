@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:miaad_core/miaad_core.dart';
 
+import 'captain.dart';
 import 'models.dart';
 
 /// What the student app needs from the backend. The Supabase implementation
@@ -91,6 +92,27 @@ abstract interface class BookingRepository {
   /// Managers: [points] become the pickup points, in this order; a null id adds one.
   /// Each point is its own zone, named by position ("المحطة ١" …).
   Future<void> staffSavePickupPoints(List<PickupPoint> points);
+
+  /// Trips today that the signed-in student leads as captain.
+  Future<List<String>> myCaptainTripsToday();
+
+  /// The captain (on the trip day) or staff: the trip and its riders.
+  Future<Trip> captainTrip(String tripId);
+  Future<void> markAttendance(String tripId, String bookingId, Attendance attendance);
+
+  /// [departed] true: "اتحركنا" (riders get a notification); false: "وصلنا".
+  Future<void> tripEvent(String tripId, {required bool departed});
+  Future<void> reportTripIssue(String tripId, String kind, String? note);
+
+  /// Staff: builds the day's trips from its paid bookings (safe to repeat), then lists them.
+  Future<List<Trip>> staffDayTrips(DateTime date);
+
+  /// Staff: [studentId] must ride the trip; null clears the captain.
+  Future<void> staffSetTripCaptain(String tripId, String? studentId);
+  Future<List<StudentRow>> staffStudents();
+
+  /// A suspended student can sign in but can't book.
+  Future<void> staffSetStudentActive(String studentId, bool active);
 }
 
 typedef PickupPoint = ({String? id, String name, String departure, bool isStart});
@@ -115,7 +137,13 @@ class DemoBookingRepository implements BookingRepository {
   /// what a student books is what staff see on the same device.
   final _orders = <WeekOrder>[];
   final _orderOwner = <String, String>{};
-  final _accounts = <String, StudentProfile>{};
+  final _accounts = <String, StudentProfile>{
+    demoCaptainPhone: const StudentProfile(
+      fullName: 'كابتن تجريبي',
+      phone: demoCaptainPhone,
+      university: 'أكاديمية الشروق',
+    ),
+  };
   final _passwords = <String, String>{};
   final _transfers = <String, PaymentMethod>{};
   final _proofs = <String, Uint8List>{};
@@ -124,6 +152,11 @@ class DemoBookingRepository implements BookingRepository {
   final _random = Random();
   String? _login;
   StudentProfile? _profile;
+  final _suspended = <String>{};
+
+  /// Demo: this number signs in as a student who captains today's morning trip.
+  static const demoCaptainPhone = '+201000000009';
+  late final _trips = _demoTrips();
 
   var _stops = const [
     Stop(id: 's1', name: 'شبين القناطر — بجوار المحكمة', zoneName: 'المحطة ١', departure: '08:00', isStart: true),
@@ -215,6 +248,7 @@ class DemoBookingRepository implements BookingRepository {
     required Stop stop,
     required List<DayChoice> days,
   }) async {
+    if (_suspended.contains(_login)) throw const RepositoryException('account_not_active');
     if (days.isEmpty) throw const RepositoryException('no_days_selected');
     final order = WeekOrder(
       id: 'o${_orders.length + 1}',
@@ -425,6 +459,102 @@ class DemoBookingRepository implements BookingRepository {
         ),
     ];
   }
+
+  List<Trip> _demoTrips() {
+    Rider r(String id, String name, String phone, String stop) =>
+        Rider(bookingId: 'b-$id', studentId: id, name: name, phone: phone, stop: stop);
+    final riders = [
+      r('cap', 'كابتن تجريبي', demoCaptainPhone.substring(1), 'شبين القناطر — بجوار المحكمة'),
+      r('st1', 'سارة محمود', '201011112222', 'المرور'),
+      r('st2', 'عمر خالد', '201033334444', 'الطبالين'),
+      r('st3', 'نور حسن', '201055556666', 'كفر الشوبك'),
+    ];
+    return [
+      Trip(
+        id: 't-am',
+        toCampus: true,
+        label: 'شبين القناطر — بجوار المحكمة',
+        departs: '08:00',
+        phase: TripPhase.planned,
+        riders: riders,
+        captainId: 'cap',
+      ),
+      Trip(
+        id: 't-pm',
+        toCampus: false,
+        label: 'رجوع ٤:٠٠ م',
+        departs: '16:00',
+        phase: TripPhase.planned,
+        riders: riders,
+      ),
+    ];
+  }
+
+  int _trip(String id) {
+    final i = _trips.indexWhere((t) => t.id == id);
+    if (i < 0) throw const RepositoryException('trip_not_found');
+    return i;
+  }
+
+  @override
+  Future<List<String>> myCaptainTripsToday() async => [
+    if (_login == demoCaptainPhone)
+      for (final t in _trips)
+        if (t.captainId == 'cap') t.id,
+  ];
+
+  @override
+  Future<Trip> captainTrip(String tripId) async => _trips[_trip(tripId)];
+
+  @override
+  Future<void> markAttendance(String tripId, String bookingId, Attendance attendance) async {
+    final i = _trip(tripId);
+    _trips[i] = _trips[i].copyWith(
+      riders: [for (final r in _trips[i].riders) r.bookingId == bookingId ? r.mark(attendance) : r],
+    );
+  }
+
+  @override
+  Future<void> tripEvent(String tripId, {required bool departed}) async {
+    final i = _trip(tripId);
+    _trips[i] = _trips[i].copyWith(phase: departed ? TripPhase.departed : TripPhase.arrived);
+  }
+
+  @override
+  Future<void> reportTripIssue(String tripId, String kind, String? note) async =>
+      _addMessage(isComplaint: true, text: '🚐 $kind${note == null || note.isEmpty ? '' : ': $note'}');
+
+  @override
+  Future<List<Trip>> staffDayTrips(DateTime date) async => List.unmodifiable(_trips);
+
+  @override
+  Future<void> staffSetTripCaptain(String tripId, String? studentId) async {
+    final i = _trip(tripId);
+    if (studentId != null && !_trips[i].riders.any((r) => r.studentId == studentId)) {
+      throw const RepositoryException('captain_not_on_trip');
+    }
+    _trips[i] = _trips[i].copyWith(captainId: () => studentId);
+  }
+
+  @override
+  Future<List<StudentRow>> staffStudents() async => [
+    for (final a in _accounts.values)
+      StudentRow(
+        id: a.phone,
+        name: a.fullName,
+        phone: a.phone.substring(1),
+        university: a.university,
+        active: !_suspended.contains(a.phone),
+        joined: _clock(),
+        upcoming: _orders
+            .where((o) => _orderOwner[o.id] == a.phone && o.status != OrderStatus.cancelled)
+            .fold(0, (n, o) => n + o.days.length),
+      ),
+  ];
+
+  @override
+  Future<void> staffSetStudentActive(String studentId, bool active) async =>
+      active ? _suspended.remove(studentId) : _suspended.add(studentId);
 
   /// Tests only.
   void debugConfirmPayment(String orderId) =>

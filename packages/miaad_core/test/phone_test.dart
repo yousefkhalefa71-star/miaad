@@ -30,6 +30,7 @@ void main() {
 
   test('displays in groups', () {
     expect(displayEgyptianMobile('+201012345678'), '010 1234 5678');
+    expect(displayEgyptianMobile('201012345678'), '010 1234 5678', reason: 'stored without +');
   });
 
   test('each mobile has a fixed internal sign-in email', () {
