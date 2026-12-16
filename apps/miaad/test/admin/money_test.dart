@@ -182,6 +182,32 @@ void main() {
       expect(report.collected, 240, reason: 'a paid day cancelled later was still collected');
       expect(report.days.first.revenue, 120);
     });
+
+    test('a week paid then fully refunded nets to zero', () {
+      final report = buildWeeklyReport(
+        weekStart: saturday,
+        bookings: const [],
+        refunds: const [
+          Refund(
+            id: 'r',
+            studentName: '',
+            phone: '',
+            referenceCode: '',
+            amount: 440,
+            method: PaymentMethod.instapay,
+            reason: RefundReason.studentCancelBeforeCutoff,
+            status: RefundStatus.paidOut,
+          ),
+        ],
+        fleet: const {},
+        options: [microbus],
+        collectedByMethod: {PaymentMethod.instapay: 440},
+      );
+      expect(report.collected, 440);
+      expect(report.netCollected, 0);
+      expect(report.revenue, 0);
+      expect(report.margin, 0);
+    });
   });
 
   group('Supabase rows', () {

@@ -327,12 +327,16 @@ class WeeklyReport {
   final num refundsOutstanding;
 
   num get collected => collectedByMethod.values.fold<num>(0, (s, v) => s + v);
+
+  /// What stayed with us: collected minus refunds already paid back.
+  num get netCollected => collected - refundsPaidOut;
+  num get revenue => days.fold<num>(0, (s, d) => s + d.revenue);
   num get operatorCost => days.fold<num>(0, (s, d) => s + d.operatorCost);
   int get vehicleDays => days.fold(0, (s, d) => s + d.vehicles);
   int get studentDays => days.fold(0, (s, d) => s + d.students);
 
   /// After refunds (paid and still owed) and the operator. Before fixed costs and gateway fees.
-  num get margin => collected - refundsPaidOut - refundsOutstanding - operatorCost;
+  num get margin => netCollected - refundsOutstanding - operatorCost;
 
   Map<VehicleOption, int> get vehiclesByType {
     final out = <VehicleOption, int>{};
@@ -352,7 +356,8 @@ class WeeklyReport {
       b.writeln('$date,${d.students},${d.revenue},${d.vehicles},${d.operatorCost}');
     }
     b
-      ..writeln('total,$studentDays,$collected,$vehicleDays,$operatorCost')
+      ..writeln('total,$studentDays,$revenue,$vehicleDays,$operatorCost')
+      ..writeln('collected,,$collected,,')
       ..writeln('refunds_paid_out,,$refundsPaidOut,,')
       ..writeln('refunds_outstanding,,$refundsOutstanding,,')
       ..writeln('margin_before_fixed_costs,,$margin,,');

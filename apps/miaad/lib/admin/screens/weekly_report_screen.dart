@@ -52,9 +52,9 @@ class WeeklyReportScreen extends ConsumerWidget {
             spacing: 24,
             runSpacing: 16,
             children: [
-              _Stat('المحصّل', egp(report.collected)),
+              _Stat('صافي المحصّل', egp(report.netCollected)),
               _Stat('مستحق المكتب', egp(report.operatorCost)),
-              _Stat('استردادات', egp(report.refundsPaidOut + report.refundsOutstanding)),
+              _Stat('استردادات لسه هترجع', egp(report.refundsOutstanding)),
               _Stat('الهامش قبل المصاريف الثابتة', egp(report.margin), highlight: true),
             ],
           ),
@@ -100,7 +100,7 @@ class WeeklyReportScreen extends ConsumerWidget {
                   style: text.titleSmall,
                 ),
                 Text(egp(report.operatorCost), style: text.titleSmall),
-                Text(egp(report.collected), style: text.titleSmall),
+                Text(egp(report.revenue), style: text.titleSmall),
               ],
             ],
           ),
@@ -126,7 +126,8 @@ class WeeklyReportScreen extends ConsumerWidget {
           ),
           if (live)
             Text(
-              'المحصّل = التحويلات والكاش المؤكدين لحجوزات الأسبوع ده. الأجرة من صفحة الأسعار.',
+              'صافي المحصّل = التحويلات والكاش المؤكدين لحجوزات الأسبوع ده، ناقص اللي اترجّع. '
+              'الإيراد = الحجوزات اللي لسه قايمة. الأجرة من صفحة الأسعار.',
               style: text.bodySmall,
             ),
         ],
