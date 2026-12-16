@@ -21,3 +21,6 @@ Future<String> pushState() async {
 Future<String?> enablePush() async => (await _push?.enable().toDart)?.toDart;
 
 Future<String?> refreshPush() async => (await _push?.refresh().toDart)?.toDart;
+
+/// Tapped notifications open the web app at its home page; nothing to route.
+Stream<String> openedPushKinds() => const Stream.empty();

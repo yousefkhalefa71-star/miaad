@@ -207,3 +207,9 @@ final lastOrderProvider = Provider<WeekOrder?>((ref) {
   final orders = ref.watch(ordersProvider).value ?? const [];
   return orders.where((o) => o.status != OrderStatus.cancelled && o.days.isNotEmpty).firstOrNull;
 });
+
+/// Each tap on a phone notification that opened the app, numbered so the same kind twice still counts.
+final openedPushProvider = StreamProvider<(int, String)>((ref) {
+  var n = 0;
+  return openedPushKinds().map((kind) => (++n, kind));
+});

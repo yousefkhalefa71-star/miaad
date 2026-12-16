@@ -51,6 +51,15 @@ Future<String?> refreshPush() async {
   return m == null ? null : _token(m);
 }
 
+/// The kind of each phone notification the student taps to open the app ('reminder', …).
+Stream<String> openedPushKinds() async* {
+  final m = await _messaging();
+  if (m == null) return;
+  final first = await m.getInitialMessage();
+  if (first != null) yield first.data['kind'] as String? ?? '';
+  yield* FirebaseMessaging.onMessageOpenedApp.map((r) => r.data['kind'] as String? ?? '');
+}
+
 // The classic FCM token, which the "push" Edge Function sends to (messages:send "token").
 // register()/onRegistered give a Firebase Installation ID instead, a different send target.
 // ignore: deprecated_member_use

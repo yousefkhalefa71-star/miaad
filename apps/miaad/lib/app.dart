@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:miaad_core/miaad_core.dart';
 
 import 'admin/admin_shell.dart' deferred as admin;
+import 'data/models.dart';
 import 'data/providers.dart';
 import 'screens/account_pages.dart';
 import 'screens/account_screen.dart';
@@ -164,12 +165,21 @@ class _AdminState extends State<_Admin> {
   );
 }
 
-class _Shell extends StatelessWidget {
+class _Shell extends ConsumerWidget {
   const _Shell({required this.shell});
   final StatefulNavigationShell shell;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The booking reminder opens the week ready to pay, or last week's days ready to book.
+    ref.listen(openedPushProvider, (_, next) async {
+      if (next.value?.$2 != 'reminder') return;
+      await ref.read(ordersProvider.future).catchError((_) => const <WeekOrder>[]);
+      if (!context.mounted) return;
+      final week = ref.read(weekOrdersProvider);
+      final pending = week.where((o) => o.status == OrderStatus.pendingPayment).firstOrNull;
+      context.go(pending != null ? '/pay/${pending.id}' : (week.isEmpty ? '/book?repeat=1' : '/'));
+    });
     return Scaffold(
       body: shell,
       bottomNavigationBar: NavigationBar(

@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id)) return new Response("bad request", { status: 400 });
 
   const { data: note } = await db.from("notifications").update({ pushed_at: new Date().toISOString() })
-    .eq("id", id).is("pushed_at", null).select("student_id, title, body").maybeSingle();
+    .eq("id", id).is("pushed_at", null).select("student_id, kind, title, body").maybeSingle();
   if (!note) return new Response("nothing to send", { status: 200 });
 
   const { data: rows } = await db.from("push_tokens").select("token").eq("student_id", note.student_id);
@@ -59,6 +59,7 @@ Deno.serve(async (req) => {
         message: {
           token,
           notification: { title: note.title, body: note.body },
+          data: { kind: note.kind }, // the app opens the right page when it is tapped
           webpush: { fcm_options: { link: APP_LINK } },
         },
       }),

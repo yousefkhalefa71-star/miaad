@@ -92,20 +92,34 @@ class HomeScreen extends ConsumerWidget {
                   ],
                   const PushBanner(),
                   if (ref.watch(pushStateProvider).value == 'default') const SizedBox(height: 12),
-                  if (weekOrder == null) ...[
+                  if (weekOrder == null && lastOrder != null) ...[
+                    // Most students ride the same days every week: one tap books them again.
+                    FilledButton.icon(
+                      key: const Key('repeat-last-week'),
+                      onPressed: () => context.go('/book?repeat=1'),
+                      icon: const Icon(Icons.replay),
+                      label: const Text('احجز نفس أيامك'),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${lastOrder.days.map((d) => arabicWeekday(d.date)).join(' · ')} · من ${lastOrder.stop.name}',
+                      key: const Key('repeat-summary'),
+                      textAlign: TextAlign.center,
+                      style: text.bodySmall,
+                    ),
+                    TextButton.icon(
+                      key: const Key('book-week'),
+                      onPressed: () => context.go('/book'),
+                      icon: const Icon(Icons.calendar_month),
+                      label: const Text('اختار أيام تانية'),
+                    ),
+                  ] else if (weekOrder == null) ...[
                     FilledButton.icon(
                       key: const Key('book-week'),
                       onPressed: () => context.go('/book'),
                       icon: const Icon(Icons.calendar_month),
                       label: const Text('احجز أيام الأسبوع'),
                     ),
-                    if (lastOrder != null)
-                      TextButton.icon(
-                        key: const Key('repeat-last-week'),
-                        onPressed: () => context.go('/book?repeat=1'),
-                        icon: const Icon(Icons.replay),
-                        label: const Text('احجز نفس أيام الأسبوع اللي فات'),
-                      ),
                   ] else ...[
                     FilledButton.icon(
                       key: const Key('open-week'),
