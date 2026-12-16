@@ -113,7 +113,7 @@ class _RefundCard extends ConsumerWidget {
       IconButton(
         tooltip: 'انسخ الرقم',
         icon: const Icon(Icons.copy, size: 18),
-        onPressed: () => Clipboard.setData(ClipboardData(text: displayEgyptianMobile(r.phone))),
+        onPressed: () => Clipboard.setData(ClipboardData(text: plainEgyptianMobile(r.phone))),
       ),
       if (r.status == RefundStatus.awaitingOwner && can(role, Permission.approveExceptionRefund)) ...[
         OutlinedButton(onPressed: () => _act(context, () => notifier.reject(r.id)), child: const Text('ارفض')),

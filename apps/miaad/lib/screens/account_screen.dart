@@ -40,7 +40,7 @@ class AccountScreen extends ConsumerWidget {
                       children: [
                         Text(profile.fullName, style: Theme.of(context).textTheme.titleMedium),
                         Text(
-                          '${profile.university}\n\u2066${displayEgyptianMobile(profile.phone)}\u2069',
+                          '${profile.university}\n${displayEgyptianMobile(profile.phone)}',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],

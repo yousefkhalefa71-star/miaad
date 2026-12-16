@@ -25,8 +25,14 @@ String? normalizeEgyptianMobile(String input) {
   return '+2$digits';
 }
 
-/// "+201012345678" → "010 1234 5678"
-String displayEgyptianMobile(String e164) {
+/// "+201012345678" → "010 1234 5678", wrapped in a left-to-right isolate so it
+/// isn't shown reversed ("5678 1234 010") inside Arabic text.
+String displayEgyptianMobile(String e164) => '\u2066${_spaced(e164)}\u2069';
+
+/// The same digits without the direction marks, for copying or dialling.
+String plainEgyptianMobile(String e164) => _spaced(e164);
+
+String _spaced(String e164) {
   // Accepts "+2010…" and the stored form without "+" ("2010…").
   final digits = e164.startsWith('+') ? e164.substring(1) : e164;
   final local = digits.length == 12 && digits.startsWith('20') ? digits.substring(1) : digits;

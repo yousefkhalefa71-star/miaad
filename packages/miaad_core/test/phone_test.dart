@@ -29,8 +29,8 @@ void main() {
   });
 
   test('displays in groups', () {
-    expect(displayEgyptianMobile('+201012345678'), '010 1234 5678');
-    expect(displayEgyptianMobile('201012345678'), '010 1234 5678', reason: 'stored without +');
+    expect(displayEgyptianMobile('+201012345678'), '\u2066010 1234 5678\u2069');
+    expect(plainEgyptianMobile('201012345678'), '010 1234 5678', reason: 'stored without +');
   });
 
   test('each mobile has a fixed internal sign-in email', () {
