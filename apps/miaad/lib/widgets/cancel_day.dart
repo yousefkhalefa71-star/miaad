@@ -17,15 +17,15 @@ Future<bool> confirmAndCancelDay(BuildContext context, WidgetRef ref, WeekOrder 
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text('إلغاء ${arabicDayMonth(date)}؟'),
+      title: Text('تلغي يوم ${arabicDayMonth(date)}؟'),
       content: Text(paid ? 'هيرجعلك ${egp(order.unitPrice)} على نفس طريقة الدفع.' : 'اليوم هيتشال من حجزك.'),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('لأ')),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('لأ، سيبه')),
         FilledButton(
           key: const Key('confirm-cancel'),
           style: FilledButton.styleFrom(backgroundColor: MiaadColors.cancelled, foregroundColor: Colors.white),
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('إلغاء اليوم'),
+          child: const Text('الغي اليوم'),
         ),
       ],
     ),

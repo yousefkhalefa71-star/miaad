@@ -28,14 +28,14 @@ Future<void> confirmDeleteAccount(BuildContext context, WidgetRef ref) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('تمسح حسابك؟'),
+      title: const Text('تمسح حسابك نهائي؟'),
       content: const Text(
         'اسمك ورقمك هيتشالوا ومش هتقدر تدخل بالحساب ده تاني. '
         'سجلات الدفع القديمة بتفضل من غير اسمك عشان الحسابات. '
         'تقدر تعمل حساب جديد بنفس الرقم بعدين.',
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('لأ')),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('لأ، خليه')),
         FilledButton(
           key: const Key('confirm-delete'),
           style: FilledButton.styleFrom(backgroundColor: MiaadColors.cancelled, foregroundColor: Colors.white),
@@ -88,7 +88,7 @@ class _SendScreenState extends ConsumerState<_SendScreen> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await widget.send(ref.read(repositoryProvider), [for (final c in _controllers) c.text.trim()]);
-      messenger.showSnackBar(const SnackBar(content: Text('وصلت، هنرد عليك ✅')));
+      messenger.showSnackBar(const SnackBar(content: Text('وصلتنا، وهنرد عليك قريب ✅')));
       if (mounted) context.pop();
     } on RepositoryException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(messageForRpcError(e.code))));

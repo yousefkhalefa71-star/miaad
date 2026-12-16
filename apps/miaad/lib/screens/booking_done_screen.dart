@@ -30,12 +30,12 @@ class BookingDoneScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
           children: [
             Text(
-              paid ? 'تم تأكيد الحجز بنجاح 🎉' : 'تم إرسال حجزك 🎉',
+              paid ? 'حجزك اتأكد 🎉' : 'حجزك وصلنا 🎉',
               style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
             Text(
-              paid ? 'كرسيك محجوز.' : 'هيتأكد أول ما نراجع التحويل، وهتوصلك رسالة.',
+              paid ? 'كرسيك محجوز.' : 'هيتأكد أول ما نراجع التحويل، وهيوصلك إشعار.',
               style: text.bodyMedium?.copyWith(color: MiaadColors.muted),
             ),
             const SizedBox(height: 28),

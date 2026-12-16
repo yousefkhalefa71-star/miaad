@@ -193,7 +193,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with _Busy {
             child: TextButton(onPressed: _forgot, child: const Text('نسيت الباسورد؟')),
           ),
           const SizedBox(height: 4),
-          FilledButton(key: const Key('sign-in'), onPressed: busy ? null : _submit, child: const Text('دخول')),
+          FilledButton(key: const Key('sign-in'), onPressed: busy ? null : _submit, child: const Text('ادخل')),
         ],
         footer: [
           Row(
@@ -296,7 +296,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> with _Busy {
           FilledButton(
             key: const Key('sign-up'),
             onPressed: busy || !_consent ? null : _submit,
-            child: const Text('إنشاء الحساب'),
+            child: const Text('اعمل الحساب'),
           ),
         ],
         footer: [

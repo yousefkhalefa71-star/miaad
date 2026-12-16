@@ -58,7 +58,7 @@ class HomeScreen extends ConsumerWidget {
                       key: const Key('update-app'),
                       icon: Icons.system_update,
                       color: MiaadColors.info,
-                      text: 'فيه نسخة جديدة من ميعاد. دوس هنا ونزّلها وثبّتها فوق القديمة.',
+                      text: 'فيه نسخة جديدة من ميعاد. دوس هنا ونزّلها، وثبّتها فوق القديمة.',
                       onTap: () => launchUrl(Uri.parse(AppConfig.apkUrl), mode: LaunchMode.externalApplication),
                     ),
                     const SizedBox(height: 12),
@@ -77,7 +77,7 @@ class HomeScreen extends ConsumerWidget {
                         key: const Key('repeat-last-week'),
                         onPressed: () => context.go('/book?repeat=1'),
                         icon: const Icon(Icons.replay),
-                        label: const Text('نفس أيام الأسبوع اللي فات'),
+                        label: const Text('احجز نفس أيام الأسبوع اللي فات'),
                       ),
                   ] else ...[
                     FilledButton.icon(

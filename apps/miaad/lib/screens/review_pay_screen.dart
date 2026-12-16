@@ -36,7 +36,7 @@ class _ReviewPayScreenState extends ConsumerState<ReviewPayScreen> {
   String _slotLabel(String id) {
     final slot = ref.read(returnSlotsProvider).value?.where((s) => s.id == id).firstOrNull;
     if (slot == null) return '';
-    return slot.requiresFullVehicle ? '${slot.label} (لو كملت)' : slot.label;
+    return slot.requiresFullVehicle ? '${slot.label} (لو العربية كملت)' : slot.label;
   }
 
   @override
@@ -71,7 +71,7 @@ class _ReviewPayScreenState extends ConsumerState<ReviewPayScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2, color: MiaadColors.ink),
                             )
                           : const Icon(Icons.send),
-                      label: Text(_proof == null ? 'ارفع الصورة الأول' : 'ابعت للمراجعة'),
+                      label: Text(_proof == null ? 'ارفع الصورة الأول' : 'ابعت صورة التحويل'),
                     ),
                   ),
                 ),
@@ -94,7 +94,7 @@ class _ReviewPayScreenState extends ConsumerState<ReviewPayScreen> {
                           'أسبوع ${arabicShortDate(days.first)} – ${arabicShortDate(days.last)}',
                           style: text.titleMedium,
                         ),
-                        Text('${order.stop.name}، تحرك ${arabicClock(order.stop.departure)}', style: text.bodySmall),
+                        Text('${order.stop.name} · التحرك ${arabicClock(order.stop.departure)}', style: text.bodySmall),
                       ],
                     ),
                   ),
@@ -144,7 +144,7 @@ class _ReviewPayScreenState extends ConsumerState<ReviewPayScreen> {
                 const NoticeBanner(
                   icon: Icons.hourglass_top,
                   color: MiaadColors.pending,
-                  text: 'وصلتنا صورة التحويل. هنراجعها، وأول ما الدفع يتأكد هيوصلك إشعار هنا 🔔',
+                  text: 'صورة التحويل وصلتنا. أول ما نراجعها ويتأكد الدفع، هيوصلك إشعار 🔔',
                 ),
               if (order.status == OrderStatus.paid)
                 const NoticeBanner(icon: Icons.verified, color: MiaadColors.paid, text: 'مدفوع ومؤكد، وكرسيك محجوز.'),
@@ -328,7 +328,7 @@ class _ProofBox extends StatelessWidget {
                     Icon(Icons.add_a_photo_outlined, size: 32, color: MiaadColors.ink),
                     SizedBox(height: 8),
                     Text(
-                      'دوس هنا وارفع سكرين شوت التحويل',
+                      'دوس هنا وارفع صورة التحويل',
                       style: TextStyle(color: MiaadColors.ink, fontWeight: FontWeight.w700),
                     ),
                     SizedBox(height: 2),
@@ -353,7 +353,7 @@ class _ProofBox extends StatelessWidget {
                       children: [
                         Icon(Icons.check_circle, color: MiaadColors.paid, size: 18),
                         SizedBox(width: 6),
-                        Flexible(child: Text('الصورة جاهزة. دوس لو عاوز تغيّرها.')),
+                        Flexible(child: Text('الصورة جاهزة. دوس عليها لو عاوز تغيّرها.')),
                       ],
                     ),
                   ],

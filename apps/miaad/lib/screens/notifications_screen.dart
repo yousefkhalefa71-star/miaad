@@ -45,7 +45,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     if (list.isEmpty)
                       const Padding(
                         padding: EdgeInsets.only(top: 48),
-                        child: Text('مفيش إشعارات لسه', style: TextStyle(color: MiaadColors.muted)),
+                        child: Text(
+                          'مفيش إشعارات لسه. هنا هتلاقي تأكيد الدفع وأي تغيير في رحلتك.',
+                          style: TextStyle(color: MiaadColors.muted),
+                        ),
                       ),
                   ],
                 );

@@ -90,13 +90,13 @@ class AccountScreen extends ConsumerWidget {
           ListTile(
             key: const Key('delete-account'),
             leading: const Icon(Icons.delete_outline, color: MiaadColors.cancelled),
-            title: const Text('حذف الحساب', style: TextStyle(color: MiaadColors.cancelled)),
+            title: const Text('امسح حسابي', style: TextStyle(color: MiaadColors.cancelled)),
             onTap: () => confirmDeleteAccount(context, ref),
           ),
           ListTile(
             key: const Key('sign-out'),
             leading: const Icon(Icons.logout),
-            title: const Text('تسجيل الخروج'),
+            title: const Text('اخرج من الحساب'),
             onTap: () => ref.read(authProvider.notifier).signOut(),
           ),
         ],

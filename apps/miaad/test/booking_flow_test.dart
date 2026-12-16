@@ -154,7 +154,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Success screen: sent, not yet confirmed (staff confirms the transfer).
-    expect(find.text('تم إرسال حجزك 🎉'), findsOneWidget);
+    expect(find.text('حجزك وصلنا 🎉'), findsOneWidget);
     await tester.tap(find.byKey(const Key('back-home')));
     await tester.pumpAndSettle();
 
@@ -189,8 +189,10 @@ void main() {
     await tester.tap(find.byKey(const Key('trip-2027-02-08')));
     await tester.pumpAndSettle();
     expect(find.text('تفاصيل الرحلة'), findsOneWidget);
+    // Paid trip: three steps ticked, the trip day is current.
+    expect(find.text('✓'), findsNWidgets(3));
 
-    await tester.ensureVisible(find.byKey(const Key('cancel-${DateTime.monday}')));
+    await tester.scrollUntilVisible(find.byKey(const Key('cancel-${DateTime.monday}')), 200);
     await tester.tap(find.byKey(const Key('cancel-${DateTime.monday}')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('confirm-cancel')));

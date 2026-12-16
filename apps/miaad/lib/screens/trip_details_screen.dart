@@ -8,6 +8,7 @@ import 'account_pages.dart';
 import '../data/trips.dart';
 import '../widgets/cancel_day.dart';
 import '../widgets/trip_ticket.dart';
+import '../widgets/ui.dart';
 
 class TripDetailsScreen extends ConsumerWidget {
   const TripDetailsScreen({super.key, required this.orderId, required this.date});
@@ -42,6 +43,12 @@ class TripDetailsScreen extends ConsumerWidget {
               label: 'الرجوع من الأكاديمية',
               value: slot.requiresFullVehicle ? '${slot.label} (لو العربية كملت، وإلا ٤:٠٠)' : slot.label,
             ),
+          if (trip.status != TripStatus.cancelled) ...[
+            const SizedBox(height: 20),
+            Text('حجزك فين دلوقتي', style: text.titleMedium),
+            const SizedBox(height: 4),
+            _Progress(status: trip.status),
+          ],
           const SizedBox(height: 20),
           Text('قبل ما تنزل', style: text.titleMedium),
           const SizedBox(height: 8),
@@ -98,6 +105,54 @@ class TripDetailsScreen extends ConsumerWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Booking progress as stops on a line: done steps are ticked, the current one is amber.
+class _Progress extends StatelessWidget {
+  const _Progress({required this.status});
+  final TripStatus status;
+
+  static const _steps = [
+    ('اتحجز', ''),
+    ('صورة التحويل وصلت', 'حوّل المبلغ وارفع صورة التحويل.'),
+    ('الدفع اتأكد', 'بنراجع التحويل، وهيوصلك إشعار.'),
+    ('يوم الرحلة', 'كرسيك محجوز. خليك في نقطة الركوب بدري.'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final current = switch (status) {
+      TripStatus.awaitingPayment => 1,
+      TripStatus.underReview => 2,
+      TripStatus.confirmed => 3,
+      _ => _steps.length,
+    };
+    final text = Theme.of(context).textTheme;
+    return Column(
+      children: [
+        for (final (i, (title, hint)) in _steps.indexed)
+          RouteStep(
+            isFirst: i == 0,
+            isLast: i == _steps.length - 1,
+            active: i == current,
+            marker: i < current ? '✓' : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: i > current ? text.bodyMedium?.copyWith(color: MiaadColors.muted) : text.titleSmall,
+                  ),
+                  if (i == current && hint.isNotEmpty) Text(hint, style: text.bodySmall),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

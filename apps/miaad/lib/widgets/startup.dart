@@ -38,7 +38,7 @@ class _StartupState extends State<Startup> {
                         const Icon(Icons.wifi_off, color: Colors.white, size: 48),
                         const SizedBox(height: 16),
                         const Text(
-                          'مفيش اتصال بالنت. اتأكد من النت وجرّب تاني.',
+                          'مفيش نت. اتأكد إنك متوصل وجرّب تاني.',
                           textAlign: TextAlign.center,
                           style: TextStyle(color: Colors.white, fontSize: 16),
                         ),

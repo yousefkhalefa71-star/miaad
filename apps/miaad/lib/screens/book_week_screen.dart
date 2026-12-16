@@ -50,7 +50,7 @@ class _BookWeekScreenState extends ConsumerState<BookWeekScreen> {
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
             children: [
-              Text('اختار نقطة ركوبك', style: Theme.of(context).textTheme.titleLarge),
+              Text('اختار نقطة الركوب', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 12),
               // One road: the stops in order, ending at the academy.
               for (final (i, s) in stops.indexed)
@@ -150,8 +150,8 @@ class _BookWeekScreenState extends ConsumerState<BookWeekScreen> {
                                   Text('نقطة الركوب', style: text.bodySmall),
                                   Text(
                                     _stop == null
-                                        ? 'اختار نقطتك'
-                                        : '${_stop!.name} — تحرك ${arabicClock(_stop!.departure)}',
+                                        ? 'اختار نقطة الركوب'
+                                        : '${_stop!.name} · التحرك ${arabicClock(_stop!.departure)}',
                                     style: text.titleSmall,
                                   ),
                                 ],
@@ -208,7 +208,7 @@ class _BookWeekScreenState extends ConsumerState<BookWeekScreen> {
                           dimension: 20,
                           child: CircularProgressIndicator(strokeWidth: 2.5, color: MiaadColors.ink),
                         )
-                      : Text(_stop == null && _selected.isNotEmpty ? 'اختار نقطة الركوب الأول' : 'تأكيد الحجز'),
+                      : Text(_stop == null && _selected.isNotEmpty ? 'اختار نقطة الركوب الأول' : 'كمّل للدفع'),
                 ),
               ),
             ],
@@ -248,7 +248,7 @@ class _StopLabel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(stop.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-        Text('تحرك ${arabicClock(stop.departure)}', style: Theme.of(context).textTheme.bodySmall),
+        Text('التحرك ${arabicClock(stop.departure)}', style: Theme.of(context).textTheme.bodySmall),
       ],
     );
   }
@@ -277,7 +277,17 @@ class _TotalBar extends StatelessWidget {
               children: [
                 Text(count, style: Theme.of(context).textTheme.bodyMedium),
                 const Spacer(),
-                Text(total, style: miaadDisplay.copyWith(fontSize: 26)),
+                // Rolls the new total in, like an odometer.
+                AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 260),
+                  transitionBuilder: (child, a) => ClipRect(
+                    child: SlideTransition(
+                      position: Tween(begin: const Offset(0, .6), end: Offset.zero).animate(a),
+                      child: FadeTransition(opacity: a, child: child),
+                    ),
+                  ),
+                  child: Text(total, key: ValueKey(total), style: miaadDisplay.copyWith(fontSize: 26)),
+                ),
               ],
             ),
             const SizedBox(height: 6),

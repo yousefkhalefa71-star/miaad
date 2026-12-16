@@ -43,7 +43,7 @@ void main() {
     expect(find.text('اكتب 10 حروف على الأقل'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('complaint-body')), 'العربية اتأخرت نص ساعة يوم السبت');
     await tapKey(tester, 'send');
-    expect(find.text('وصلت، هنرد عليك ✅'), findsOneWidget);
+    expect(find.text('وصلتنا، وهنرد عليك قريب ✅'), findsOneWidget);
     expect(find.byKey(const Key('delete-account')), findsOneWidget); // back on the account page
 
     await tapKey(tester, 'route-request');
