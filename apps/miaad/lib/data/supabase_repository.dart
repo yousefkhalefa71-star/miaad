@@ -118,6 +118,7 @@ class SupabaseBookingRepository implements BookingRepository {
         'invalid_credentials' => 'invalid_credentials',
         'user_already_exists' || 'email_exists' => 'user_already_exists',
         'weak_password' => 'weak_password',
+        'over_request_rate_limit' => 'too_many_requests',
         _ => e.message,
       });
     }
