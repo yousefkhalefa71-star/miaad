@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:miaad_core/miaad_core.dart';
 
 import '../../data/providers.dart' show repositoryProvider;
+import '../../data/repository.dart' show RepositoryException;
 import '../../data/supabase_repository.dart';
 
 /// Who works for Miaad and in which role. In production this is the `staff`
@@ -43,14 +44,45 @@ const demoStaff = [
 ];
 
 class StaffDirectoryNotifier extends Notifier<List<StaffMember>> {
-  /// With Supabase the only member the app knows is the signed-in one, read
-  /// from the `staff` table; the demo list is never used there, so a real
-  /// phone that matches a demo number gets no admin access.
+  /// With Supabase it starts with the signed-in member (from the `staff` table),
+  /// and an owner then loads everyone. The demo list is never used there, so a
+  /// real phone that matches a demo number gets no admin access.
   @override
   List<StaffMember> build() => switch (ref.watch(repositoryProvider)) {
-    final SupabaseBookingRepository r => [?r.currentStaff],
+    final SupabaseBookingRepository r => () {
+      if (r.currentStaff?.role == StaffRole.owner) Future(_reload);
+      return [?r.currentStaff];
+    }(),
     _ => demoStaff,
   };
+
+  SupabaseBookingRepository? get _live => switch (ref.read(repositoryProvider)) {
+    final SupabaseBookingRepository r => r,
+    _ => null,
+  };
+
+  Future<void> _reload() async {
+    final list = await _live?.staffList().catchError((_) => const <StaffMember>[]);
+    if (list != null && list.isNotEmpty) state = list;
+  }
+
+  /// Runs an owner change in the database, then reloads the list.
+  Future<void> _remote(Future<void> Function(SupabaseBookingRepository r) change) async {
+    try {
+      await change(_live!);
+    } on RepositoryException catch (e) {
+      throw StaffRuleError(switch (e.code) {
+        'forbidden' => 'إدارة الموظفين للمالك بس.',
+        'last_owner' => 'لازم يفضل مالك واحد على الأقل.',
+        'cannot_remove_self' => 'ما تقدرش توقف حسابك انت.',
+        'no_account' => 'الرقم ده مالوش حساب في ميعاد. خليه يعمل حساب من الأبلكيشن بنفس الرقم، وبعدين ضيفه.',
+        'already_staff' => 'الرقم ده مسجّل كموظف بالفعل.',
+        'invalid_name' => 'اكتب اسم الموظف.',
+        _ => 'حصلت مشكلة، جرّب تاني.',
+      });
+    }
+    await _reload();
+  }
 
   /// The signed-in member, looked up in this directory's own state (reading
   /// [currentStaffProvider] here would be a circular dependency).
@@ -74,26 +106,29 @@ class StaffDirectoryNotifier extends Notifier<List<StaffMember>> {
     return i;
   }
 
-  void add({required String name, required String phone, required StaffRole role}) {
+  Future<void> add({required String name, required String phone, required StaffRole role}) async {
     _requireOwner();
     final normalized = normalizeEgyptianMobile(phone);
     if (name.trim().length < 3) throw const StaffRuleError('اكتب اسم الموظف.');
     if (normalized == null) throw const StaffRuleError('رقم الموبايل مش صحيح.');
     if (state.any((m) => m.phone == normalized)) throw const StaffRuleError('الرقم ده مسجّل كموظف بالفعل.');
+    if (_live != null) return _remote((r) => r.staffAdd(normalized, name.trim(), role));
     state = [...state, StaffMember(id: 'u${state.length + 1}', name: name.trim(), phone: normalized, role: role)];
   }
 
-  void setRole(String id, StaffRole role) {
+  Future<void> setRole(String id, StaffRole role) async {
     _requireOwner();
     final i = _index(id);
     final m = state[i];
     if (m.role == StaffRole.owner && role != StaffRole.owner && m.active && _activeOwners == 1) {
       throw const StaffRuleError('لازم يفضل مالك واحد على الأقل.');
     }
+    if (_live != null) return _remote((r) => r.staffSetRole(id, role));
     state = [...state]..[i] = m.copyWith(role: role);
   }
 
-  void setActive(String id, bool active) {
+  /// Live, turning someone off removes them from staff (their account stays a normal one).
+  Future<void> setActive(String id, bool active) async {
     _requireOwner();
     final i = _index(id);
     final m = state[i];
@@ -103,6 +138,7 @@ class StaffDirectoryNotifier extends Notifier<List<StaffMember>> {
     if (!active && m.role == StaffRole.owner && m.active && _activeOwners == 1) {
       throw const StaffRuleError('لازم يفضل مالك واحد على الأقل.');
     }
+    if (_live != null) return active ? null : _remote((r) => r.staffRemove(id));
     state = [...state]..[i] = m.copyWith(active: active);
   }
 }

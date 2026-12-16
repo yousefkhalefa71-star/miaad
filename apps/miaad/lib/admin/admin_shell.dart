@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:miaad_core/miaad_core.dart';
 
 import '../data/providers.dart';
-import '../data/supabase_repository.dart';
 import '../widgets/ui.dart';
 import 'data/money.dart' show liveChangesProvider, liveRefundsProvider, liveWeekProvider;
 import 'data/staff_session.dart';
@@ -60,25 +59,9 @@ class _AdminShellState extends ConsumerState<AdminShell> {
     });
     // Signed out or suspended: the router is about to leave this page.
     if (me == null) return const SizedBox.shrink();
-    // Every page but staff reads the database.
-    // shortcut: staff are added with SQL (docs/supabase-setup.md step 6) until the staff page uses the staff RPCs.
-    final live = ref.watch(repositoryProvider) is SupabaseBookingRepository;
-    const livePages = {
-      DashboardScreen,
-      PaymentsReviewScreen,
-      BookingsScreen,
-      MessagesScreen,
-      RefundsScreen,
-      FleetPlanScreen,
-      WeeklyReportScreen,
-      PickupPointsScreen,
-      PricesScreen,
-      TripsScreen,
-      StudentsScreen,
-    };
     final pages = [
       for (final p in _pages)
-        if (can(me.role, p.$4) && !(live && p.$4 == Permission.manageStaff)) p,
+        if (can(me.role, p.$4)) p,
     ];
     final index = _index.clamp(0, pages.length - 1);
 
@@ -163,23 +146,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
             ),
           ),
           Expanded(
-            child: IndexedStack(
-              index: index,
-              children: [
-                for (final p in pages)
-                  live && !livePages.contains(p.$3.runtimeType)
-                      ? Column(
-                          children: [
-                            MaterialBanner(
-                              content: const Text('بيانات تجريبية — الصفحة دي لسه مش متوصلة بقاعدة البيانات.'),
-                              actions: const [SizedBox.shrink()],
-                            ),
-                            Expanded(child: p.$3),
-                          ],
-                        )
-                      : p.$3,
-              ],
-            ),
+            child: IndexedStack(index: index, children: [for (final p in pages) p.$3]),
           ),
         ],
       ),

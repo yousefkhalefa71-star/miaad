@@ -10,11 +10,11 @@ import '../widgets/table_card.dart';
 class StaffScreen extends ConsumerWidget {
   const StaffScreen({super.key});
 
-  void _guard(BuildContext context, void Function() action) {
+  Future<void> _guard(BuildContext context, Future<void> Function() action) async {
     try {
-      action();
+      await action();
     } on StaffRuleError catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
@@ -64,7 +64,31 @@ class StaffScreen extends ConsumerWidget {
                     child: Switch(
                       key: Key('active-${m.id}'),
                       value: m.active,
-                      onChanged: (v) => _guard(context, () => directory.setActive(m.id, v)),
+                      onChanged: (v) async {
+                        if (!v &&
+                            await showDialog<bool>(
+                                  context: context,
+                                  builder: (context) => AlertDialog(
+                                    title: Text('توقف ${m.name}؟'),
+                                    content: const Text('مش هيقدر يدخل الإدارة تاني، وحسابه يفضل حساب عادي.'),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(context, false),
+                                        child: const Text('رجوع'),
+                                      ),
+                                      FilledButton(
+                                        key: const Key('confirm-stop-staff'),
+                                        onPressed: () => Navigator.pop(context, true),
+                                        child: const Text('وقّفه'),
+                                      ),
+                                    ],
+                                  ),
+                                ) !=
+                                true) {
+                          return;
+                        }
+                        if (context.mounted) await _guard(context, () => directory.setActive(m.id, v));
+                      },
                     ),
                   ),
                 ],
@@ -84,7 +108,8 @@ class StaffScreen extends ConsumerWidget {
                   Text('${StaffRole.assistant.label}: التحويلات والحجوزات والكشوف والاستردادات حسب السياسة.'),
                   const SizedBox(height: 8),
                   Text(
-                    'الدور بيتحدد هنا بس. لازم يفضل مالك واحد على الأقل، وما تقدرش توقف حسابك انت.',
+                    'الموظف الجديد لازم يكون عامل حساب في ميعاد بنفس رقم الموبايل. '
+                    'لازم يفضل مالك واحد على الأقل، وما تقدرش توقف حسابك انت.',
                     style: text.bodySmall,
                   ),
                 ],
@@ -117,10 +142,10 @@ class _AddStaffDialogState extends ConsumerState<_AddStaffDialog> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
     try {
-      ref.read(staffDirectoryProvider.notifier).add(name: _name.text, phone: _phone.text, role: _role);
-      Navigator.pop(context);
+      await ref.read(staffDirectoryProvider.notifier).add(name: _name.text, phone: _phone.text, role: _role);
+      if (mounted) Navigator.pop(context);
     } on StaffRuleError catch (e) {
       setState(() => _error = e.message);
     }

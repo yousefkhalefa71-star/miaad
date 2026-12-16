@@ -446,6 +446,27 @@ class SupabaseBookingRepository implements BookingRepository {
   Future<void> staffSetTripCaptain(String tripId, String? studentId) =>
       _guard(() => _db.rpc<dynamic>('set_trip_captain', params: {'p_trip': tripId, 'p_student': studentId}));
 
+  /// Owners only: everyone on staff (the database returns nothing to others).
+  Future<List<StaffMember>> staffList() => _guard(() async {
+    final rows = await _db.rpc<List<dynamic>>('staff_list');
+    return [
+      for (final r in rows)
+        StaffMember(
+          id: r['user_id'] as String,
+          name: r['display_name'] as String,
+          phone: '+${r['phone']}',
+          role: StaffRole.values.byName(r['role'] as String),
+        ),
+    ];
+  });
+
+  // Owners only; the database checks the role and keeps at least one owner.
+  Future<void> staffAdd(String phone, String name, StaffRole role) =>
+      _guard(() => _db.rpc<void>('staff_add', params: {'p_phone': phone, 'p_name': name, 'p_role': role.name}));
+  Future<void> staffSetRole(String userId, StaffRole role) =>
+      _guard(() => _db.rpc<void>('staff_set_role', params: {'p_user': userId, 'p_role': role.name}));
+  Future<void> staffRemove(String userId) => _guard(() => _db.rpc<void>('staff_remove', params: {'p_user': userId}));
+
   @override
   Future<List<StudentRow>> staffStudents() => _guard(() async {
     final rows = await _db.rpc<List<dynamic>>('staff_students');
