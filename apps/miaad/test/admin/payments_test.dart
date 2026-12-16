@@ -27,9 +27,9 @@ void main() {
 
   testWidgets('rejecting a transfer needs a reason', (tester) async {
     await pump(tester);
-    await tester.tap(find.text('رفض').first);
+    await tester.tap(find.text('ارفض').first);
     await tester.pumpAndSettle();
-    final reject = find.widgetWithText(FilledButton, 'ارفض');
+    final reject = find.widgetWithText(FilledButton, 'ارفض التحويل');
     expect(tester.widget<FilledButton>(reject).onPressed, isNull);
     await tester.tap(find.text('المبلغ ناقص'));
     await tester.pumpAndSettle();

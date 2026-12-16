@@ -32,7 +32,7 @@ class StaffScreen extends ConsumerWidget {
         key: const Key('add-staff'),
         onPressed: () => showDialog<void>(context: context, builder: (_) => const _AddStaffDialog()),
         icon: const Icon(Icons.person_add_alt_1),
-        label: const Text('إضافة موظف'),
+        label: const Text('ضيف موظف'),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 96),
@@ -129,7 +129,7 @@ class _AddStaffDialogState extends ConsumerState<_AddStaffDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('إضافة موظف'),
+      title: const Text('ضيف موظف'),
       content: SizedBox(
         width: 360,
         child: Column(
@@ -164,8 +164,8 @@ class _AddStaffDialogState extends ConsumerState<_AddStaffDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
-        FilledButton(key: const Key('save-staff'), onPressed: _save, child: const Text('إضافة')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('رجوع')),
+        FilledButton(key: const Key('save-staff'), onPressed: _save, child: const Text('ضيف')),
       ],
     );
   }

@@ -306,7 +306,7 @@ final returnMovesProvider = NotifierProvider<ReturnMovesNotifier, Map<String, Re
 String manifestText({required Zone zone, required DateTime day, required List<AdminBooking> riders}) {
   final buffer = StringBuffer()
     ..writeln('ميعاد — كشف ${zone.name}')
-    ..writeln('${arabicDayMonth(day)} · تحرك ${arabicDigits(zone.departure)}')
+    ..writeln('${arabicDayMonth(day)} · التحرك ${arabicDigits(zone.departure)}')
     ..writeln('عدد الركاب: ${arabicDigits(riders.length)}')
     ..writeln();
   for (final stop in zone.stops) {

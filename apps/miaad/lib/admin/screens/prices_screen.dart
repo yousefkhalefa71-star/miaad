@@ -209,8 +209,8 @@ class _NewPriceDialogState extends ConsumerState<_NewPriceDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
-        FilledButton(key: const Key('save-price'), onPressed: _save, child: const Text('حفظ')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('رجوع')),
+        FilledButton(key: const Key('save-price'), onPressed: _save, child: const Text('احفظ')),
       ],
     );
   }
@@ -297,8 +297,8 @@ class _NewRateDialogState extends ConsumerState<_NewRateDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
-        FilledButton(key: const Key('save-rate'), onPressed: _save, child: const Text('حفظ')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('رجوع')),
+        FilledButton(key: const Key('save-rate'), onPressed: _save, child: const Text('احفظ')),
       ],
     );
   }

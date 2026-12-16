@@ -16,7 +16,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final repo = DemoBookingRepository(clock: () => now);
-    await repo.signUp(fullName: 'سارة السيد', phone: '01012345678', password: 'sara-2027', university: 'أكاديمية الشروق');
+    await repo.signUp(
+      fullName: 'سارة السيد',
+      phone: '01012345678',
+      password: 'sara-2027',
+      university: 'أكاديمية الشروق',
+    );
     await tester.pumpWidget(
       ProviderScope(
         overrides: [clockProvider.overrideWithValue(() => now), repositoryProvider.overrideWithValue(repo)],
@@ -65,7 +70,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('العربية اتأخرت نص ساعة يوم السبت'), findsOneWidget);
     expect(find.text('جامعة عين شمس — مدينة نصر'), findsOneWidget);
-    await tester.tap(find.text('قفل'));
+    await tester.tap(find.text('اقفل الشكوى').first);
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('resolution')), 'اتكلمنا مع السواق');
     await tapKey(tester, 'close-complaint');

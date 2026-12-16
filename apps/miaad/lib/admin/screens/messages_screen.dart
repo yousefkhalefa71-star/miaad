@@ -18,7 +18,7 @@ class MessagesScreen extends ConsumerWidget {
     final text = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('قفل الشكوى'),
+        title: const Text('تقفل الشكوى؟'),
         content: TextField(
           key: const Key('resolution'),
           onChanged: (v) => reply = v,
@@ -31,7 +31,7 @@ class MessagesScreen extends ConsumerWidget {
           FilledButton(
             key: const Key('close-complaint'),
             onPressed: () => Navigator.pop(context, reply.trim()),
-            child: const Text('قفل'),
+            child: const Text('اقفل الشكوى'),
           ),
         ],
       ),
@@ -41,7 +41,9 @@ class MessagesScreen extends ConsumerWidget {
       await ref.read(repositoryProvider).staffCloseComplaint(m.id, text);
       ref.invalidate(studentMessagesProvider);
     } on RepositoryException catch (e) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(messageForRpcError(e.code))));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(messageForRpcError(e.code))));
+      }
     }
   }
 
@@ -51,14 +53,16 @@ class MessagesScreen extends ConsumerWidget {
       title: const Text('رسائل الطلاب'),
       actions: [
         IconButton(
-          tooltip: 'تحديث',
+          tooltip: 'حدّث',
           onPressed: () => ref.invalidate(studentMessagesProvider),
           icon: const Icon(Icons.refresh),
         ),
       ],
     ),
     body: switch (ref.watch(studentMessagesProvider)) {
-      AsyncData(value: final list) when list.isEmpty => const Center(child: Text('مفيش رسائل لسه')),
+      AsyncData(value: final list) when list.isEmpty => const Center(
+        child: Text('مفيش رسائل لسه. الشكاوى وطلبات الخطوط الجديدة هتظهر هنا.'),
+      ),
       AsyncData(value: final list) => ListView.separated(
         padding: const EdgeInsets.all(16),
         itemCount: list.length,
@@ -76,7 +80,7 @@ class MessagesScreen extends ConsumerWidget {
               ),
               isThreeLine: m.resolution != null,
               trailing: open
-                  ? TextButton(onPressed: () => _close(context, ref, m), child: const Text('قفل'))
+                  ? TextButton(onPressed: () => _close(context, ref, m), child: const Text('اقفل الشكوى'))
                   : null,
             ),
           );

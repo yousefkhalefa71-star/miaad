@@ -7,7 +7,7 @@ import '../../data/repository.dart';
 import '../../widgets/ui.dart';
 
 /// Managers set the pickup points, their order and departure times.
-/// Edits stay on screen until "حفظ", then go to the database in one step.
+/// Edits stay on screen until "احفظ", then go to the database in one step.
 class PickupPointsScreen extends ConsumerStatefulWidget {
   const PickupPointsScreen({super.key});
 
@@ -83,7 +83,7 @@ class _PickupPointsScreenState extends ConsumerState<PickupPointsScreen> {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
               children: [
                 const Text(
-                  'الترتيب هنا هو ترتيب الركوب. التعديلات ما بتتطبقش غير لما تدوس "حفظ"، '
+                  'الترتيب هنا هو ترتيب الركوب. التعديلات ما بتتطبقش غير لما تدوس "احفظ"، '
                   'والطلاب الحاجزين على نقطة بيشوفوا ميعادها الجديد على طول. '
                   '"نقطة بداية" يعني العربيات بتطلع منها، والنقط اللي بعدها بتركب في الكراسي الفاضية.',
                   style: TextStyle(color: MiaadColors.muted),
@@ -96,7 +96,7 @@ class _PickupPointsScreenState extends ConsumerState<PickupPointsScreen> {
                       leading: CircleAvatar(child: Text(arabicDigits(i + 1))),
                       title: Text(p.name),
                       subtitle: Text(
-                        'تحرك ${arabicClock(p.departure)}${p.isStart ? ' · نقطة بداية 🚐' : ''}'
+                        'التحرك ${arabicClock(p.departure)}${p.isStart ? ' · نقطة بداية 🚐' : ''}'
                         '${p.id == null ? ' · جديدة' : ''}',
                       ),
                       onTap: () => _edit(index: i),
@@ -127,7 +127,7 @@ class _PickupPointsScreenState extends ConsumerState<PickupPointsScreen> {
                   key: const Key('save-points'),
                   onPressed: _dirty && !_busy ? _save : null,
                   icon: const Icon(Icons.save_outlined),
-                  label: const Text('حفظ'),
+                  label: const Text('احفظ'),
                 ),
                 if (_dirty) TextButton(onPressed: _busy ? null : _load, child: const Text('ارجع للمحفوظ')),
               ],

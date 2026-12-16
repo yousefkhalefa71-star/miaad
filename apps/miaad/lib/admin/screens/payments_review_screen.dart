@@ -152,7 +152,7 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
                       ? InteractiveViewer(child: Image.memory(s.data!))
                       : const SizedBox(height: 120, child: Center(child: CircularProgressIndicator())),
                 ),
-                actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('قفل'))],
+                actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('رجوع'))],
               ),
             ),
           ),
@@ -166,7 +166,7 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
               TextButton(
                 style: TextButton.styleFrom(foregroundColor: MiaadColors.cancelled),
                 onPressed: () => _reject(r),
-                child: const Text('رفض'),
+                child: const Text('ارفض'),
               ),
               const SizedBox(width: 8),
               FilledButton(
@@ -175,7 +175,7 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
                   if (!mounted) return;
                   setState(() => r.decision = 'مؤكد — $_me');
                 },
-                child: const Text('تأكيد'),
+                child: const Text('أكّد الدفع'),
               ),
             ],
           );
@@ -283,11 +283,11 @@ class _RejectDialogState extends State<_RejectDialog> {
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('رجوع')),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: MiaadColors.cancelled, foregroundColor: Colors.white),
           onPressed: _reason == null ? null : () => Navigator.pop(context, _reason),
-          child: const Text('ارفض'),
+          child: const Text('ارفض التحويل'),
         ),
       ],
     );

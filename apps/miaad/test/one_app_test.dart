@@ -60,7 +60,7 @@ void main() {
     await tester.tap(find.text('الدفع'));
     await tester.pumpAndSettle();
     expect(find.textContaining(order.referenceCode), findsWidgets);
-    await tester.tap(find.text('تأكيد').first);
+    await tester.tap(find.text('أكّد الدفع').first);
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 5)); // let the confirmation snackbar go
     await tester.pumpAndSettle();

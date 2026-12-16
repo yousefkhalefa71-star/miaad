@@ -25,14 +25,14 @@ class WeeklyReportScreen extends ConsumerWidget {
           if (live)
             IconButton(
               key: const Key('reload-report'),
-              tooltip: 'تحديث',
+              tooltip: 'حدّث',
               icon: const Icon(Icons.refresh),
               onPressed: () => ref.invalidate(liveWeekProvider),
             ),
           TextButton.icon(
             key: const Key('copy-csv'),
             icon: const Icon(Icons.table_view),
-            label: const Text('نسخ CSV'),
+            label: const Text('انسخ CSV'),
             onPressed: () {
               Clipboard.setData(ClipboardData(text: report.toCsv()));
               ScaffoldMessenger.of(context)

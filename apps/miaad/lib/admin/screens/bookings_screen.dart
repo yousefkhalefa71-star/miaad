@@ -30,7 +30,7 @@ class BookingsScreen extends ConsumerWidget {
     final dayRows = fleet[day] ?? const <FleetRow>[];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('إدارة الحجوزات')),
+      appBar: AppBar(title: const Text('الحجوزات')),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
@@ -70,7 +70,7 @@ class BookingsScreen extends ConsumerWidget {
                                 backgroundColor: MiaadColors.infoBg,
                               )
                             : OutlinedButton.styleFrom(minimumSize: const Size(64, 36)),
-                        child: Text(d == day ? 'معروض تحت' : 'عرض اليوم'),
+                        child: Text(d == day ? 'معروض تحت' : 'اعرض اليوم'),
                       ),
                     ),
                   ];
@@ -104,7 +104,7 @@ class BookingsScreen extends ConsumerWidget {
                       child: TextButton.icon(
                         key: Key('manifest-${zone.name}'),
                         icon: const Icon(Icons.list_alt),
-                        label: const Text('عرض'),
+                        label: const Text('اعرض'),
                         onPressed: () => showDialog<void>(
                           context: context,
                           builder: (_) => _ManifestDialog(zone: zone, day: day, riders: riders),
@@ -235,11 +235,11 @@ class _ManifestDialog extends StatelessWidget {
       title: Text('كشف ${zone.name} — ${arabicDayMonth(day)}'),
       content: SizedBox(width: 520, height: 480, child: SingleChildScrollView(child: SelectableText(manifest))),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('قفل')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('رجوع')),
         FilledButton.icon(
           key: const Key('copy-manifest'),
           icon: const Icon(Icons.copy),
-          label: const Text('نسخ للواتساب'),
+          label: const Text('انسخ للواتساب'),
           onPressed: () {
             Clipboard.setData(ClipboardData(text: manifest));
             ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اتنسخ — الصقه في واتساب السواق')));

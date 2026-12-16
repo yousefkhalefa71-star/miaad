@@ -138,7 +138,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                         ],
                         IconButton(
                           key: const Key('sign-out'),
-                          tooltip: 'تسجيل الخروج',
+                          tooltip: 'اخرج',
                           icon: const Icon(Icons.logout, color: Colors.white70),
                           onPressed: () => ref.read(authProvider.notifier).signOut(),
                         ),

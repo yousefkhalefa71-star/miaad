@@ -29,7 +29,7 @@ class RefundsScreen extends ConsumerWidget {
           if (live)
             IconButton(
               key: const Key('reload-refunds'),
-              tooltip: 'تحديث',
+              tooltip: 'حدّث',
               icon: const Icon(Icons.refresh),
               onPressed: () => ref.invalidate(liveRefundsProvider),
             ),
@@ -49,7 +49,7 @@ class RefundsScreen extends ConsumerWidget {
           if (load?.error case final e?)
             Text(messageForRpcError('$e'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
           Text(
-            'رجّع المبلغ بنفس طريقة الدفع (InstaPay / المحفظة / كاش)، وبعدها اضغط "اترجّع". '
+            'رجّع المبلغ بنفس طريقة الدفع (InstaPay / المحفظة / كاش)، وبعدها دوس "رجّعته". '
             'الاسترداد حسب السياسة يقدر أي حد يصرفه؛ الاستثناء محتاج موافقة المالك.',
             style: text.bodyMedium,
           ),
@@ -111,24 +111,24 @@ class _RefundCard extends ConsumerWidget {
     );
     final actions = <Widget>[
       IconButton(
-        tooltip: 'نسخ الرقم',
+        tooltip: 'انسخ الرقم',
         icon: const Icon(Icons.copy, size: 18),
         onPressed: () => Clipboard.setData(ClipboardData(text: displayEgyptianMobile(r.phone))),
       ),
       if (r.status == RefundStatus.awaitingOwner && can(role, Permission.approveExceptionRefund)) ...[
-        OutlinedButton(onPressed: () => _act(context, () => notifier.reject(r.id)), child: const Text('رفض')),
+        OutlinedButton(onPressed: () => _act(context, () => notifier.reject(r.id)), child: const Text('ارفض')),
         const SizedBox(width: 8),
         FilledButton(
           key: Key('approve-${r.id}'),
           onPressed: () => _act(context, () => notifier.approve(r.id)),
-          child: const Text('موافقة'),
+          child: const Text('وافق'),
         ),
       ],
       if (r.status == RefundStatus.pending)
         FilledButton(
           key: Key('paid-${r.id}'),
           onPressed: () => _act(context, () => notifier.markPaidOut(r.id)),
-          child: const Text('اترجّع'),
+          child: const Text('رجّعته'),
         ),
     ];
 
@@ -189,7 +189,9 @@ class _ExceptionDialogState extends ConsumerState<_ExceptionDialog> {
   Future<void> _save(bool live) async {
     final phone = normalizeEgyptianMobile(_phone.text);
     final amount = num.tryParse(_amount.text);
-    if (live ? _code.text.trim().isEmpty || amount == null : _name.text.trim().isEmpty || phone == null || amount == null) {
+    if (live
+        ? _code.text.trim().isEmpty || amount == null
+        : _name.text.trim().isEmpty || phone == null || amount == null) {
       setState(() => _error = live ? 'اكتب كود الحجز والمبلغ.' : 'اكتب الاسم ورقم موبايل صحيح والمبلغ.');
       return;
     }
@@ -283,7 +285,7 @@ class _ExceptionDialogState extends ConsumerState<_ExceptionDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('رجوع')),
         FilledButton(
           key: const Key('save-exception'),
           onPressed: _saving ? null : () => _save(live),
