@@ -102,6 +102,7 @@ class _TripRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final t = trip;
+    final marked = t.count(Attendance.present) + t.count(Attendance.absent);
     final phase = switch (t.phase) {
       TripPhase.planned => ('لسه ماتحركتش', MiaadColors.muted),
       TripPhase.departed => ('في الطريق', MiaadColors.pending),
@@ -119,7 +120,7 @@ class _TripRow extends ConsumerWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             SizedBox(
-              width: 260,
+              width: 340,
               child: Row(
                 children: [
                   Text(arabicClock(t.departs), style: miaadDisplay.copyWith(fontSize: 26)),
@@ -136,29 +137,40 @@ class _TripRow extends ConsumerWidget {
                 ],
               ),
             ),
-            Text(
-              '${arabicDigits(t.riders.length)} راكب · ركب ${arabicDigits(t.count(Attendance.present))}'
-              ' · ماجاش ${arabicDigits(t.count(Attendance.absent))}',
+            SizedBox(
+              width: 170,
+              child: Text(
+                // Attendance only means something once the captain starts marking.
+                marked == 0
+                    ? '${arabicDigits(t.riders.length)} راكب'
+                    : '${arabicDigits(t.riders.length)} راكب · ركب ${arabicDigits(t.count(Attendance.present))}'
+                          ' · ماجاش ${arabicDigits(t.count(Attendance.absent))}',
+              ),
             ),
             if (canAssign)
-              DropdownButton<String?>(
-                key: Key('captain-${t.id}'),
-                value: t.captainId,
-                hint: const Text('اختار كابتن'),
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('من غير كابتن')),
-                  for (final r in t.riders) DropdownMenuItem(value: r.studentId, child: Text('${r.name} · ${r.stop}')),
-                ],
-                onChanged: (id) async {
-                  try {
-                    await ref.read(repositoryProvider).staffSetTripCaptain(t.id, id);
-                  } catch (e) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(messageForRpcError('$e'))));
+              SizedBox(
+                width: 260,
+                child: DropdownButton<String?>(
+                  isExpanded: true,
+                  key: Key('captain-${t.id}'),
+                  value: t.captainId,
+                  hint: const Text('اختار كابتن'),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('من غير كابتن')),
+                    for (final r in t.riders)
+                      DropdownMenuItem(value: r.studentId, child: Text('${r.name} · ${r.stop}')),
+                  ],
+                  onChanged: (id) async {
+                    try {
+                      await ref.read(repositoryProvider).staffSetTripCaptain(t.id, id);
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(messageForRpcError('$e'))));
+                      }
                     }
-                  }
-                  ref.invalidate(dayTripsProvider);
-                },
+                    ref.invalidate(dayTripsProvider);
+                  },
+                ),
               )
             else
               Text('الكابتن: ${t.captainName ?? 'لسه'}'),
