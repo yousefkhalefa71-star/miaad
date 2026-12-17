@@ -28,16 +28,25 @@ class SupabaseBookingRepository implements BookingRepository {
     var n = 0;
     final out = StreamController<int>();
     final channel = _db.channel('admin-changes');
+    // One reload per 3 seconds at most: a busy evening sends hundreds of row changes,
+    // and each reload reads the whole week.
+    Timer? pending;
     for (final table in const ['orders', 'bookings', 'payments', 'refunds']) {
       channel.onPostgresChanges(
         event: PostgresChangeEvent.all,
         schema: 'public',
         table: table,
-        callback: (_) => out.add(++n),
+        callback: (_) => pending ??= Timer(const Duration(seconds: 3), () {
+          pending = null;
+          if (!out.isClosed) out.add(++n);
+        }),
       );
     }
     channel.subscribe();
-    out.onCancel = () => _db.removeChannel(channel);
+    out.onCancel = () async {
+      pending?.cancel();
+      await _db.removeChannel(channel);
+    };
     return out.stream;
   }
 
@@ -154,7 +163,20 @@ class SupabaseBookingRepository implements BookingRepository {
   }) => _guard(() async {
     final normalized = normalizeEgyptianMobile(phone);
     if (normalized == null) throw const RepositoryException('invalid_phone');
-    final res = await _auth.signUp(email: phoneEmail(normalized), password: password);
+    final AuthResponse res;
+    try {
+      res = await _auth.signUp(email: phoneEmail(normalized), password: password);
+    } on AuthException catch (e) {
+      if (e.code != 'user_already_exists' && e.code != 'email_exists') rethrow;
+      // Under load the gateway can retry a sign-up that already went through: same number and
+      // password means it's this student's own account, so carry on. Anyone else gets "already exists".
+      try {
+        await _auth.signInWithPassword(email: phoneEmail(normalized), password: password);
+      } on AuthException {
+        throw e;
+      }
+      return registerProfile(fullName: fullName, university: university);
+    }
     // No session means Supabase still wants the (internal, unreachable) email confirmed.
     if (res.session == null) throw const RepositoryException('email_confirm_on');
     return registerProfile(fullName: fullName, university: university);
