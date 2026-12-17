@@ -13,7 +13,9 @@ class Startup extends StatefulWidget {
 }
 
 class _StartupState extends State<Startup> {
-  late Future<void> _ready = widget.restore();
+  // A stuck server must not leave a blank screen forever.
+  late Future<void> _ready = _restore();
+  Future<void> _restore() => widget.restore().timeout(const Duration(seconds: 15));
 
   @override
   Widget build(BuildContext context) => FutureBuilder<void>(
@@ -38,7 +40,7 @@ class _StartupState extends State<Startup> {
                         const Icon(Icons.wifi_off, color: Colors.white, size: 48),
                         const SizedBox(height: 16),
                         const Text(
-                          'مفيش نت. اتأكد إنك متوصل وجرّب تاني.',
+                          'مش قادرين نوصل دلوقتي. اتأكد من النت وجرّب تاني.',
                           textAlign: TextAlign.center,
                           style: TextStyle(color: Colors.white, fontSize: 16),
                         ),
@@ -50,7 +52,7 @@ class _StartupState extends State<Startup> {
                             foregroundColor: MiaadColors.ink,
                           ),
                           onPressed: () => setState(() {
-                            _ready = widget.restore();
+                            _ready = _restore();
                           }),
                           child: const Text('حاول تاني'),
                         ),
@@ -58,7 +60,19 @@ class _StartupState extends State<Startup> {
                     ),
                   ),
                 )
-              : null,
+              : const Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'ميعاد',
+                        style: TextStyle(fontFamily: 'Lalezar', color: MiaadColors.amber, fontSize: 44),
+                      ),
+                      SizedBox(height: 16),
+                      CircularProgressIndicator(color: MiaadColors.amber),
+                    ],
+                  ),
+                ),
         ),
       );
     },

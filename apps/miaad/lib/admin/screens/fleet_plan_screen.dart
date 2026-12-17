@@ -77,6 +77,14 @@ class _FleetPlanScreenState extends ConsumerState<FleetPlanScreen> {
     final cost = vehiclesHired(rows).entries
         .fold<num>(0, (s, e) => s + e.value * (options.where((o) => o.id == e.key).firstOrNull?.dailyRate ?? 0));
 
+    // One plain verdict per vehicle line: no vehicle, short, or seats to spare.
+    String seatsLine(int riders, int seats) => seats == 0
+        ? (riders == 0 ? 'مفيش طلبة ولا عربية' : 'مفيش عربية لسه · محتاجين ${arabicDigits(riders)} كرسي')
+        : riders > seats
+        ? '${arabicDigits(seats)} كرسي · ناقص ${arabicDigits(riders - seats)}'
+        : '${arabicDigits(seats)} كرسي · فاضي ${arabicDigits(seats - riders)}';
+    final rest = zones.where((z) => !z.isStart).expand((z) => z.stops).join('، ');
+
     Widget counter(String key, VehicleOption o) {
       final n = draft[(key, o.id)] ?? 0;
       return Row(
@@ -131,7 +139,11 @@ class _FleetPlanScreenState extends ConsumerState<FleetPlanScreen> {
           if (options.isEmpty)
             const Text('مفيش أجرة عربيات متسجلة لسه. المالك يضيفها من صفحة الأسعار الأول.')
           else ...[
-            Text('الصبح', style: text.titleMedium),
+            Text(
+              'الصبح · ${arabicDigits(bookings.length)} طالب',
+              key: const Key('morning-total'),
+              style: text.titleMedium,
+            ),
             const SizedBox(height: 8),
             if (starts.isEmpty) const Text('حدد نقط البداية الأول من صفحة المحطات.'),
             for (final z in starts)
@@ -141,7 +153,7 @@ class _FleetPlanScreenState extends ConsumerState<FleetPlanScreen> {
                 return line(
                   key: z.id,
                   title: '🚐 ${z.stops.join('، ')} (${arabicClock(z.departure)})',
-                  subtitle: '${arabicDigits(own)} طالب من هنا · ${arabicDigits(seats)} كرسي',
+                  subtitle: '${arabicDigits(own)} طالب بيركبوا من هنا · ${seatsLine(own, seats)}',
                   warn: own > seats,
                 );
               }(),
@@ -149,19 +161,17 @@ class _FleetPlanScreenState extends ConsumerState<FleetPlanScreen> {
               color: morning.short > 0 ? MiaadColors.cancelledBg : MiaadColors.paidBg,
               child: ListTile(
                 key: const Key('morning-summary'),
-                title: Text(
-                  'باقي المحطات: ${arabicDigits(morning.others)} طالب · '
-                  'الكراسي الفاضية ليهم: ${arabicDigits(morning.freeForOthers)}',
-                ),
+                title: Text('باقي المحطات${rest.isEmpty ? '' : ' ($rest)'}: ${arabicDigits(morning.others)} طالب'),
                 subtitle: Text(
                   morning.short > 0
-                      ? 'ناقص ${arabicDigits(morning.short)} كرسي، زوّد عربية.'
+                      ? 'بيركبوا في الكراسي الفاضية من العربيات اللي جاية (${arabicDigits(morning.freeForOthers)} كرسي). '
+                            'الصبح ناقص ${arabicDigits(morning.short)} كرسي، زوّد عربية.'
                       : 'الصبح مكفّي: ${arabicDigits(morning.students)} طالب على ${arabicDigits(morning.seats)} كرسي.',
                 ),
               ),
             ),
             const SizedBox(height: 16),
-            Text('الرجوع', style: text.titleMedium),
+            Text('الرجوع · ${arabicDigits(bookings.length)} طالب', style: text.titleMedium),
             const SizedBox(height: 8),
             for (final t in ReturnTime.values.reversed)
               () {
@@ -170,9 +180,7 @@ class _FleetPlanScreenState extends ConsumerState<FleetPlanScreen> {
                 return line(
                   key: t.name,
                   title: 'رجوع ${t.label}',
-                  subtitle:
-                      '${arabicDigits(riders)} طالب · ${arabicDigits(seats)} كرسي'
-                      '${riders > seats ? ' · ناقص ${arabicDigits(riders - seats)}' : ''}',
+                  subtitle: '${arabicDigits(riders)} طالب · ${seatsLine(riders, seats)}',
                   warn: riders > seats,
                 );
               }(),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:miaad_app/widgets/startup.dart';
@@ -24,5 +26,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('home'), findsOneWidget);
     expect(calls, 2);
+  });
+
+  testWidgets('a server that never answers: loader, then "try again" after 15s', (tester) async {
+    await tester.pumpWidget(
+      Startup(
+        restore: () => Completer<void>().future,
+        child: const Text('home', textDirection: TextDirection.rtl),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.pump(const Duration(seconds: 16));
+    expect(find.byKey(const Key('retry-start')), findsOneWidget);
   });
 }
