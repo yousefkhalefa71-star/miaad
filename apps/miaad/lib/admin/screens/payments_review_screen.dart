@@ -7,10 +7,15 @@ import '../../data/repository.dart';
 import '../data/money.dart' show liveChangesProvider;
 import '../data/staff_session.dart';
 
-/// Transfers students reported that no one has checked yet (dashboard alert).
-final transfersToReviewProvider = FutureProvider<int>((ref) async {
+/// Dashboard: transfers no one has checked yet, and orders booked but not paid at all.
+final transfersToReviewProvider = FutureProvider<({int transfers, int unpaidOrders, int unpaidDays})>((ref) async {
   final orders = await ref.watch(repositoryProvider).staffOrdersAwaitingPayment();
-  return orders.where((o) => o.status == OrderStatus.paymentSubmitted).length;
+  final unpaid = orders.where((o) => o.status == OrderStatus.pendingPayment);
+  return (
+    transfers: orders.where((o) => o.status == OrderStatus.paymentSubmitted).length,
+    unpaidOrders: unpaid.length,
+    unpaidDays: unpaid.fold(0, (s, o) => s + o.days),
+  );
 });
 
 class _Transfer {

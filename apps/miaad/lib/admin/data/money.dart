@@ -299,13 +299,16 @@ String normalizeReferenceCode(String code) {
 // ---------------------------------------------------------------------------
 
 class DayLine {
-  const DayLine({required this.day, required this.students, required this.revenue, required this.plan});
+  const DayLine({required this.day, required this.students, required this.revenue, required this.plan, this.extra = 0});
   final DateTime day;
   final int students;
   final num revenue;
 
-  /// Vehicles management set for the day, by type.
+  /// Vehicles hired for the day, by type: the fleet plan, plus [extra] if the plan has too few seats.
   final Map<VehicleOption, int> plan;
+
+  /// Vans added because the plan can't seat everyone (the trips page adds them too).
+  final int extra;
 
   num get operatorCost => plan.entries.fold<num>(0, (s, e) => s + e.key.dailyRate * e.value);
   int get vehicles => plan.values.fold(0, (s, n) => s + n);
@@ -398,10 +401,30 @@ WeeklyReport buildWeeklyReport({
     final plan = <VehicleOption, int>{
       for (final e in vehiclesHired(fleet[day] ?? const []).entries) ?byKind[e.key]: e.value,
     };
+    // Vans the seats need: the morning vans come back, so the day needs the larger of the two runs.
+    final small = options.isEmpty ? null : options.reduce((a, b) => a.seats <= b.seats ? a : b);
+    var extra = 0;
+    if (small != null) {
+      int vans(int n) => (n + small.seats - 1) ~/ small.seats;
+      final needed = max(
+        vans(today.length),
+        ReturnTime.values.fold(0, (s, t) => s + vans(today.where((b) => b.returnTime == t).length)),
+      );
+      extra = max(0, needed - plan.values.fold(0, (s, n) => s + n));
+      if (extra > 0) plan[small] = (plan[small] ?? 0) + extra;
+    }
     for (final b in today) {
       byMethod[b.method] = (byMethod[b.method] ?? 0) + b.price;
     }
-    days.add(DayLine(day: day, students: today.length, revenue: today.fold<num>(0, (s, b) => s + b.price), plan: plan));
+    days.add(
+      DayLine(
+        day: day,
+        students: today.length,
+        revenue: today.fold<num>(0, (s, b) => s + b.price),
+        plan: plan,
+        extra: extra,
+      ),
+    );
   }
   return WeeklyReport(
     weekStart: weekStart,

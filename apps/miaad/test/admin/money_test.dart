@@ -157,7 +157,7 @@ void main() {
       expect(report.toCsv(), contains('total,25,3000,3,3000'));
     });
 
-    test('before management sets vehicles, the report still works and has no vehicles', () {
+    test('before management sets vehicles, the riders still need (and cost) a van', () {
       final report = buildWeeklyReport(
         weekStart: saturday,
         bookings: [booking(saturday, PaymentMethod.cash)],
@@ -166,8 +166,24 @@ void main() {
         options: [microbus],
       );
       expect(report.studentDays, 1);
-      expect(report.vehicleDays, 0);
-      expect(report.operatorCost, 0);
+      expect(report.vehicleDays, 1);
+      expect(report.days.first.extra, 1);
+      expect(report.operatorCost, microbus.dailyRate);
+    });
+
+    test('a plan with too few seats is topped up, so cost and margin are real', () {
+      final report = buildWeeklyReport(
+        weekStart: saturday,
+        bookings: [for (var i = 0; i < 30; i++) booking(saturday, PaymentMethod.instapay)],
+        refunds: const [],
+        fleet: {
+          saturday: [(startZoneId: 'z1', returnTime: null, kind: microbus.id, vehicles: 1)],
+        },
+        options: [microbus],
+      );
+      expect(report.days.first.extra, 2); // 30 riders need 3 vans of 14
+      expect(report.days.first.vehicles, 3);
+      expect(report.operatorCost, 3 * microbus.dailyRate);
     });
 
     test('with Supabase, collected is the confirmed payments, not the active days', () {

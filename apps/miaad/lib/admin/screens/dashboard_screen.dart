@@ -29,8 +29,10 @@ class DashboardScreen extends ConsumerWidget {
             children: [
               _Stat(value: arabicDigits(report.studentDays), label: 'يوم محجوز ومدفوع الأسبوع ده'),
               _Stat(value: arabicDigits(openRefunds.length), label: 'استردادات مفتوحة'),
-              if (ref.watch(transfersToReviewProvider).value case final n?)
-                _Stat(value: arabicDigits(n), label: 'تحويل مستني مراجعة'),
+              if (ref.watch(transfersToReviewProvider).value case final p?) ...[
+                _Stat(value: arabicDigits(p.transfers), label: 'تحويل مستني مراجعة'),
+                _Stat(value: arabicDigits(p.unpaidOrders), label: 'حجز لسه مادفعش (${arabicDigits(p.unpaidDays)} يوم)'),
+              ],
             ],
           ),
           const SizedBox(height: 24),
@@ -40,7 +42,7 @@ class DashboardScreen extends ConsumerWidget {
               runSpacing: 12,
               children: [
                 for (final d in report.days)
-                  _DayTile(label: arabicDayMonth(d.day), students: d.students, vehicles: d.vehicles),
+                  _DayTile(label: arabicDayMonth(d.day), students: d.students, vehicles: d.vehicles, extra: d.extra),
               ],
             ),
           ),
@@ -48,7 +50,7 @@ class DashboardScreen extends ConsumerWidget {
           LayoutBuilder(
             builder: (context, c) {
               final chart = _Panel(
-                title: 'تقرير الحجوزات الأسبوعي',
+                title: 'عدد الطلاب كل يوم',
                 child: SizedBox(
                   height: 220,
                   child: _LineChart(
@@ -66,8 +68,16 @@ class DashboardScreen extends ConsumerWidget {
                         color: MiaadColors.cancelled,
                         text: 'استرداد ${egp(r.amount)} — ${r.studentName} (${r.reason.label})',
                       ),
-                    if (ref.watch(transfersToReviewProvider).value case final n? when n > 0)
-                      _Alert(color: MiaadColors.info, text: '${arabicDigits(n)} تحويل مستني مراجعة في صفحة الدفع'),
+                    if (ref.watch(transfersToReviewProvider).value case final p? when p.transfers > 0)
+                      _Alert(
+                        color: MiaadColors.info,
+                        text: '${arabicDigits(p.transfers)} تحويل مستني مراجعة في صفحة الدفع',
+                      ),
+                    for (final d in report.days.where((d) => d.extra > 0).take(2))
+                      _Alert(
+                        color: MiaadColors.cancelled,
+                        text: '${arabicDayMonth(d.day)}: خطة العربيات ناقصة ${arabicDigits(d.extra)} عربية',
+                      ),
                     if (showMoney)
                       _Alert(color: MiaadColors.paid, text: 'هامش الأسبوع قبل المصاريف الثابتة: ${egp(report.margin)}'),
                   ],
@@ -118,10 +128,13 @@ class _Stat extends StatelessWidget {
 
 /// One day of the week: students and vehicles booked.
 class _DayTile extends StatelessWidget {
-  const _DayTile({required this.label, required this.students, required this.vehicles});
+  const _DayTile({required this.label, required this.students, required this.vehicles, this.extra = 0});
   final String label;
   final int students;
   final int vehicles;
+
+  /// Vans the seats need beyond the fleet plan.
+  final int extra;
 
   @override
   Widget build(BuildContext context) {
@@ -138,6 +151,11 @@ class _DayTile extends StatelessWidget {
           Text(label, style: const TextStyle(fontSize: 13, color: MiaadColors.muted)),
           Text('${arabicDigits(students)} طالب', style: miaadDisplay.copyWith(fontSize: 24)),
           Text('${arabicDigits(vehicles)} عربية', style: const TextStyle(fontSize: 13)),
+          if (extra > 0)
+            Text(
+              'الخطة ناقصة ${arabicDigits(extra)}',
+              style: const TextStyle(fontSize: 12, color: MiaadColors.cancelled),
+            ),
         ],
       ),
     );
