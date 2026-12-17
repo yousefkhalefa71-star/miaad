@@ -502,13 +502,9 @@ class SupabaseBookingRepository implements BookingRepository {
 
   @override
   Future<List<Trip>> staffDayTrips(DateTime date) => _guard(() async {
-    await _db.rpc<dynamic>('build_day_trips', params: {'p_date': formatDate(date)});
-    final rows = await _db.rpc<List<dynamic>>('day_trips', params: {'p_date': formatDate(date)});
-    // One read per trip: a day has a handful of trips.
-    return [
-      for (final r in rows)
-        (await captainTrip(r['trip_id'] as String)).copyWith(captainId: () => r['captain_id'] as String?),
-    ];
+    // Builds the day's vans and returns each with its riders, in one request.
+    final rows = await _db.rpc<List<dynamic>>('staff_day_trips', params: {'p_date': formatDate(date)});
+    return [for (final r in rows.cast<Row>()) tripFromJson(r).copyWith(captainId: () => r['captain_id'] as String?)];
   });
 
   @override
