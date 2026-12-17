@@ -78,6 +78,7 @@ const rpcErrorMessages = <String, String>{
   'owner_approval_required': 'الاستثناء محتاج موافقة المالك الأول.',
   'refund_not_awaiting_owner': 'الاسترداد ده مش مستني موافقة.',
   'too_many_requests': 'محاولات كتير من نفس الشبكة. استنى دقيقتين وجرّب تاني.',
+  'server_busy': 'الضغط عالي دلوقتي. استنى دقيقة وجرّب تاني.',
   'refund_exceeds_paid': 'المبلغ أكبر من اللي الطالب دفعه (بعد الاستردادات اللي قبل كده).',
 };
 

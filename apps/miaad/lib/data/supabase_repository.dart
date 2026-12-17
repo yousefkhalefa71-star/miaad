@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:miaad_core/miaad_core.dart';
@@ -21,6 +22,11 @@ class SupabaseBookingRepository implements BookingRepository {
   final SupabaseClient _db;
   StudentProfile? _profile;
   String? _routeId;
+
+  // Filled by app_start when the app opens; the first read uses them, later reads (refresh) ask again.
+  List<Stop>? _seedStops;
+  List<ReturnSlot>? _seedSlots;
+  num? _seedPrice;
 
   /// Ticks whenever an order, booking, payment or refund changes, so the admin
   /// pages refresh while open. RLS decides which rows each user hears about.
@@ -63,7 +69,7 @@ class SupabaseBookingRepository implements BookingRepository {
   @override
   Future<void> restore() async {
     if (_auth.currentUser == null) return;
-    await _loadProfile();
+    await _guard(_loadProfile);
   }
 
   Future<void> _loadProfile() async {
@@ -73,11 +79,14 @@ class SupabaseBookingRepository implements BookingRepository {
       currentStaff = null;
       return;
     }
-    // Both at once: the first screen waits for them. RLS lets every user read their own staff row only.
-    final (row, staff) = await (
-      _db.from('profiles').select().eq('id', uid).maybeSingle(),
-      _db.from('staff').select('role, display_name').eq('user_id', uid).maybeSingle(),
-    ).wait;
+    // One request for what the first screen needs. RLS lets every user read their own staff row only.
+    final start = await _db.rpc<Map<String, dynamic>>('app_start');
+    final row = start['profile'] as Row?;
+    final staff = start['staff'] as Row?;
+    _routeId ??= start['route_id'] as String?;
+    _seedStops = [for (final r in start['stops'] as List) stopFromRow(r as Row)];
+    _seedSlots = [for (final r in start['return_slots'] as List) returnSlotFromRow(r as Row)];
+    _seedPrice = start['price'] as num?;
     _profile = row == null ? null : profileFromRow(row);
     currentStaff = staff == null
         ? null
@@ -112,9 +121,23 @@ class SupabaseBookingRepository implements BookingRepository {
 
   /// Turns Postgres / auth errors into the shared error codes.
   Future<T> _guard<T>(Future<T> Function() call) async {
+    for (var attempt = 1; ; attempt++) {
+      try {
+        return await _guardOnce(call);
+      } on _Busy {
+        if (attempt == 3) throw const RepositoryException('server_busy');
+        // Spread the retries so a crowd of phones doesn't hit the server again in the same second.
+        await Future<void>.delayed(Duration(milliseconds: 1000 * attempt + Random().nextInt(1000)));
+      }
+    }
+  }
+
+  Future<T> _guardOnce<T>(Future<T> Function() call) async {
     try {
       return await call();
     } on PostgrestException catch (e) {
+      // No free database connection: the call never ran, so it's safe to try again.
+      if (e.code == 'PGRST003') throw const _Busy();
       if (e.message == 'forbidden' && currentStaff != null) {
         await _loadProfile();
         staffRoleChanges.add(null);
@@ -123,6 +146,8 @@ class SupabaseBookingRepository implements BookingRepository {
     } on StorageException catch (e) {
       throw RepositoryException(e.statusCode == '413' ? 'proof_too_big' : 'upload_failed');
     } on AuthException catch (e) {
+      // Sign-in timed out under load: signing in again is harmless.
+      if (e.statusCode == '504' || e.code == 'request_timeout') throw const _Busy();
       throw RepositoryException(switch (e.code) {
         'invalid_credentials' => 'invalid_credentials',
         'user_already_exists' || 'email_exists' => 'user_already_exists',
@@ -201,6 +226,9 @@ class SupabaseBookingRepository implements BookingRepository {
 
   @override
   Future<List<Stop>> stops() => _guard(() async {
+    final seed = _seedStops;
+    _seedStops = null;
+    if (seed != null) return seed;
     final route = await _route();
     final rows = await _db
         .from('stops')
@@ -218,6 +246,9 @@ class SupabaseBookingRepository implements BookingRepository {
 
   @override
   Future<List<ReturnSlot>> returnSlots() => _guard(() async {
+    final seed = _seedSlots;
+    _seedSlots = null;
+    if (seed != null) return seed;
     final route = await _route();
     final rows = await _db
         .from('return_slots')
@@ -231,6 +262,9 @@ class SupabaseBookingRepository implements BookingRepository {
 
   @override
   Future<num> pricePerDay() => _guard(() async {
+    final seed = _seedPrice;
+    _seedPrice = null;
+    if (seed != null) return seed;
     final route = await _route();
     final rows = await _db.rpc<List<dynamic>>('current_price', params: {'p_route': route});
     if (rows.isEmpty) throw const RepositoryException('no_price_configured');
@@ -762,4 +796,8 @@ class SupabaseBookingRepository implements BookingRepository {
       refunds: await staffRefunds(weekStart: weekStart),
     );
   });
+}
+
+class _Busy implements Exception {
+  const _Busy();
 }
