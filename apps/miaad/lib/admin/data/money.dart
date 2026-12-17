@@ -662,3 +662,30 @@ final weeklyReportProvider = Provider<WeeklyReport>((ref) {
     options: options,
   );
 });
+
+/// Just enough vans of [kind] for [riders] of one day: each start point's own
+/// students, plus the later stops on the nearest start before them (the order
+/// the trips are filled in); each return time by its students.
+List<FleetRow> fleetForRiders({
+  required List<Zone> zones,
+  required List<AdminBooking> riders,
+  required String kind,
+  required int seats,
+}) {
+  final starts = zones.where((z) => z.isStart).toList();
+  final need = {for (final z in starts) z.id: 0};
+  Zone? lastStart;
+  for (final z in zones) {
+    if (z.isStart) lastStart = z;
+    final id = (lastStart ?? starts.firstOrNull)?.id;
+    if (id != null) need[id] = need[id]! + riders.where((b) => b.zone.name == z.name).length;
+  }
+  int vans(int n) => (n + seats - 1) ~/ seats;
+  return [
+    for (final e in need.entries)
+      if (e.value > 0) (startZoneId: e.key, returnTime: null, kind: kind, vehicles: vans(e.value)),
+    for (final t in ReturnTime.values)
+      if (riders.where((b) => b.returnTime == t).length case final n when n > 0)
+        (startZoneId: null, returnTime: t, kind: kind, vehicles: vans(n)),
+  ];
+}

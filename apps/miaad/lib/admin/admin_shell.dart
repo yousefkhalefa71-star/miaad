@@ -31,6 +31,9 @@ class AdminShell extends ConsumerStatefulWidget {
 class _AdminShellState extends ConsumerState<AdminShell> {
   var _index = 0;
 
+  /// Pages opened so far. The rest aren't built, so they don't load their data until visited.
+  final _opened = <int>{0};
+
   /// (icon, label, page, permission needed). Pages a role may not see are
   /// not built at all.
   static const _pages = <(IconData, String, Widget, Permission)>[
@@ -55,7 +58,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
       ref
         ..invalidate(liveWeekProvider)
         ..invalidate(liveRefundsProvider)
-        ..invalidate(transfersToReviewProvider);
+        ..invalidate(awaitingOrdersProvider);
     });
     // Signed out or suspended: the router is about to leave this page.
     if (me == null) return const SizedBox.shrink();
@@ -106,7 +109,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                             label: label,
                             selected: i == index,
                             wide: wide,
-                            onTap: () => setState(() => _index = i),
+                            onTap: () => setState(() => _opened.add(_index = i)),
                           ),
                       ],
                     ),
@@ -146,7 +149,10 @@ class _AdminShellState extends ConsumerState<AdminShell> {
             ),
           ),
           Expanded(
-            child: IndexedStack(index: index, children: [for (final p in pages) p.$3]),
+            child: IndexedStack(
+              index: index,
+              children: [for (final (i, p) in pages.indexed) _opened.contains(i) ? p.$3 : const SizedBox.shrink()],
+            ),
           ),
         ],
       ),

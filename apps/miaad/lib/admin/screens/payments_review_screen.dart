@@ -4,12 +4,14 @@ import 'package:miaad_core/miaad_core.dart';
 
 import '../../data/providers.dart';
 import '../../data/repository.dart';
-import '../data/money.dart' show liveChangesProvider;
 import '../data/staff_session.dart';
 
 /// Dashboard: transfers no one has checked yet, and orders booked but not paid at all.
+/// Orders still waiting for money; the dashboard counts and this page's list share one fetch.
+final awaitingOrdersProvider = FutureProvider((ref) => ref.watch(repositoryProvider).staffOrdersAwaitingPayment());
+
 final transfersToReviewProvider = FutureProvider<({int transfers, int unpaidOrders, int unpaidDays})>((ref) async {
-  final orders = await ref.watch(repositoryProvider).staffOrdersAwaitingPayment();
+  final orders = await ref.watch(awaitingOrdersProvider.future);
   final unpaid = orders.where((o) => o.status == OrderStatus.pendingPayment);
   return (
     transfers: orders.where((o) => o.status == OrderStatus.paymentSubmitted).length,
@@ -73,7 +75,7 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
 
   Future<void> _load() async {
     try {
-      final orders = await _repo.staffOrdersAwaitingPayment();
+      final orders = await ref.read(awaitingOrdersProvider.future);
       if (!mounted) return;
       setState(() {
         // A reload replaces the real rows nobody has acted on yet; decided ones stay as a log.
@@ -111,7 +113,7 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
   Future<bool> _run(Future<void> Function() action) async {
     try {
       await action();
-      ref.invalidate(transfersToReviewProvider);
+      ref.invalidate(awaitingOrdersProvider);
       return true;
     } on RepositoryException catch (e) {
       if (mounted) {
@@ -214,7 +216,10 @@ class _PaymentsReviewScreenState extends ConsumerState<PaymentsReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(liveChangesProvider, (_, _) => _load());
+    // The shell refetches on live changes; show the new list when it lands.
+    ref.listen(awaitingOrdersProvider, (_, next) {
+      if (next is AsyncData) _load();
+    });
     final text = Theme.of(context).textTheme;
     final pending = _transfers.where((r) => r.decision == null).length;
 

@@ -44,6 +44,15 @@ void main() {
     FleetRow from(Zone z, int n) => (startZoneId: z.id, returnTime: null, kind: 'microbus', vehicles: n);
     const seats = {'microbus': 14};
 
+    test('fitting the vans: later stops ride from the nearest start before them; the plan then seats everyone', () {
+      final zones = [shibin, kafrShibin, morour];
+      final riders = [...at(shibin, 10), ...at(kafrShibin, 3), ...at(morour, 12)];
+      final rows = fleetForRiders(zones: zones, riders: riders, kind: 'microbus', seats: 14);
+      expect(rows.where((r) => r.startZoneId != null).map((r) => (r.startZoneId, r.vehicles)), [('z1', 1), ('z2', 2)]);
+      expect(rows.where((r) => r.returnTime == ReturnTime.main).single.vehicles, 2);
+      expect(morningCheck(rows: rows, zones: zones, riders: riders, seatsByKind: seats).short, 0);
+    });
+
     test('each later stop is split over the start points\' free seats, nearest first', () {
       const tabalin = Zone('المحطة ٤', '08:10', ['الطبالين'], id: 'z4');
       List<AdminBooking> atStop(Zone z, String stop, int n) => [

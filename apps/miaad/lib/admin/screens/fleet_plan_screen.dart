@@ -55,6 +55,51 @@ class _FleetPlanScreenState extends ConsumerState<FleetPlanScreen> {
     }
   }
 
+  /// Sets every day of the week to just enough vans for its paid bookings, and saves.
+  Future<void> _fitWeek() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('العربيات على قد الطلاب'),
+        content: const Text(
+          'هنحسب عربيات كل يوم في الأسبوع على قد الحجوزات المدفوعة دلوقتي، ونحفظها مكان الخطة الحالية.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('لأ')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('احسب واحفظ')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final options = ref.read(vehicleOptionsProvider);
+    if (options.isEmpty) return;
+    // The cheapest seat; with one vehicle type it's that type.
+    final o = options.reduce((a, b) => a.dailyRate / a.seats <= b.dailyRate / b.seats ? a : b);
+    final zones = ref.read(zonesProvider);
+    final week = ref.read(weekBookingsProvider);
+    final day = ref.read(selectedDayProvider);
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final days = operatingDays(bookableWeek(ref.read(clockProvider)()));
+      for (final d in days) {
+        final rows = fleetForRiders(
+          zones: zones,
+          riders: week.where((b) => b.date == d).toList(),
+          kind: o.id,
+          seats: o.seats,
+        );
+        await ref.read(dayFleetProvider.notifier).save([d], rows);
+        if (d == day && mounted) setState(() => _draft = _fromRows(rows));
+      }
+      messenger.showSnackBar(SnackBar(content: Text('اتحفظت لـ ${arabicDigits(days.length)} أيام ✅')));
+    } on RepositoryException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(messageForRpcError(e.code))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final day = ref.watch(selectedDayProvider);
@@ -235,6 +280,12 @@ class _FleetPlanScreenState extends ConsumerState<FleetPlanScreen> {
                   onPressed: dirty && !_busy ? () => _save([day]) : null,
                   icon: const Icon(Icons.save_outlined),
                   label: const Text('احفظ اليوم'),
+                ),
+                OutlinedButton.icon(
+                  key: const Key('fit-fleet-week'),
+                  onPressed: _busy ? null : _fitWeek,
+                  icon: const Icon(Icons.auto_fix_high_outlined),
+                  label: const Text('العربيات على قد الطلاب لكل الأسبوع'),
                 ),
                 OutlinedButton.icon(
                   key: const Key('copy-fleet-week'),
