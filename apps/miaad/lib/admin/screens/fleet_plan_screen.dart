@@ -83,7 +83,8 @@ class _FleetPlanScreenState extends ConsumerState<FleetPlanScreen> {
         : riders > seats
         ? '${arabicDigits(seats)} كرسي · ناقص ${arabicDigits(riders - seats)}'
         : '${arabicDigits(seats)} كرسي · فاضي ${arabicDigits(seats - riders)}';
-    final rest = zones.where((z) => !z.isStart).expand((z) => z.stops).join('، ');
+    final way = morningPickups(rows: rows, zones: zones, riders: bookings, seatsByKind: seatsByKind);
+    String stopsOf(Zone z) => z.stops.join('، ');
 
     Widget counter(String key, VehicleOption o) {
       final n = draft[(key, o.id)] ?? 0;
@@ -107,7 +108,13 @@ class _FleetPlanScreenState extends ConsumerState<FleetPlanScreen> {
       );
     }
 
-    Widget line({required String title, required String subtitle, required String key, bool warn = false}) => Card(
+    Widget line({
+      required String title,
+      required String subtitle,
+      required String key,
+      bool warn = false,
+      String? extra,
+    }) => Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -121,6 +128,7 @@ class _FleetPlanScreenState extends ConsumerState<FleetPlanScreen> {
               children: [
                 Text(title, style: text.titleSmall),
                 Text(subtitle, style: TextStyle(color: warn ? MiaadColors.cancelled : MiaadColors.muted)),
+                if (extra != null) Text(extra, key: Key('pickups-$key'), style: text.bodySmall),
               ],
             ),
             Column(mainAxisSize: MainAxisSize.min, children: [for (final o in options) counter(key, o)]),
@@ -150,22 +158,50 @@ class _FleetPlanScreenState extends ConsumerState<FleetPlanScreen> {
               () {
                 final own = bookings.where((b) => b.zone.name == z.name).length;
                 final seats = seatsOf(rows.where((r) => r.startZoneId == z.id), seatsByKind);
+                final picks = way.pickups[z.id] ?? const {};
+                final onWay = picks.values.fold(0, (a, b) => a + b);
                 return line(
                   key: z.id,
-                  title: '🚐 ${z.stops.join('، ')} (${arabicClock(z.departure)})',
+                  title: '🚐 ${stopsOf(z)} (${arabicClock(z.departure)})',
                   subtitle: '${arabicDigits(own)} طالب بيركبوا من هنا · ${seatsLine(own, seats)}',
                   warn: own > seats,
+                  extra: onWay == 0
+                      ? null
+                      : 'وفي الطريق بتاخد ${arabicDigits(onWay)}: '
+                            '${picks.entries.map((e) => '${arabicDigits(e.value)} من ${e.key}').join(' · ')}'
+                            ' · العربيات كده فيها ${arabicDigits(own + onWay)} طالب',
                 );
               }(),
+            for (final z in zones.where((z) => !z.isStart))
+              for (final stop in {...z.stops, ...bookings.where((b) => b.zone.name == z.name).map((b) => b.stop)})
+                () {
+                  final n = bookings.where((b) => b.zone.name == z.name && b.stop == stop).length;
+                  final from = [
+                    for (final s in starts)
+                      if ((way.pickups[s.id]?[stop] ?? 0) > 0)
+                        '${arabicDigits(way.pickups[s.id]![stop]!)} في عربيات ${stopsOf(s)}',
+                  ];
+                  final left = way.unseated[stop] ?? 0;
+                  return ListTile(
+                    key: Key('stop-$stop'),
+                    dense: true,
+                    leading: const Icon(Icons.place_outlined),
+                    title: Text('$stop (${arabicClock(z.departure)}) · ${arabicDigits(n)} طالب'),
+                    subtitle: Text(
+                      n == 0
+                          ? 'مفيش حد من هنا'
+                          : [...from, if (left > 0) '${arabicDigits(left)} مالهمش كرسي'].join(' · '),
+                      style: TextStyle(color: left > 0 ? MiaadColors.cancelled : MiaadColors.muted),
+                    ),
+                  );
+                }(),
             Card(
+              key: const Key('morning-summary'),
               color: morning.short > 0 ? MiaadColors.cancelledBg : MiaadColors.paidBg,
               child: ListTile(
-                key: const Key('morning-summary'),
-                title: Text('باقي المحطات${rest.isEmpty ? '' : ' ($rest)'}: ${arabicDigits(morning.others)} طالب'),
-                subtitle: Text(
+                title: Text(
                   morning.short > 0
-                      ? 'بيركبوا في الكراسي الفاضية من العربيات اللي جاية (${arabicDigits(morning.freeForOthers)} كرسي). '
-                            'الصبح ناقص ${arabicDigits(morning.short)} كرسي، زوّد عربية.'
+                      ? 'الصبح ناقص ${arabicDigits(morning.short)} كرسي، زوّد عربية.'
                       : 'الصبح مكفّي: ${arabicDigits(morning.students)} طالب على ${arabicDigits(morning.seats)} كرسي.',
                 ),
               ),

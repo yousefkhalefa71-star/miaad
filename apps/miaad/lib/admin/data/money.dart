@@ -570,6 +570,52 @@ int seatsOf(Iterable<FleetRow> rows, Map<String, int> seatsByKind) =>
   );
 }
 
+/// Morning pickups on the way, the same way the database fills vans: each start point's vans
+/// seat their own riders, then later stops (in route order) take free seats, the nearest
+/// start point before them first. Returns, per start zone id, riders picked up from each stop,
+/// plus riders per stop who have no seat yet.
+({Map<String, Map<String, int>> pickups, Map<String, int> unseated}) morningPickups({
+  required List<FleetRow> rows,
+  required List<Zone> zones,
+  required List<AdminBooking> riders,
+  required Map<String, int> seatsByKind,
+}) {
+  final starts = zones.where((z) => z.isStart).toList();
+  final free = {
+    for (final z in starts)
+      z.id: max(
+        0,
+        seatsOf(rows.where((r) => r.startZoneId == z.id), seatsByKind) -
+            riders.where((b) => b.zone.name == z.name).length,
+      ),
+  };
+  final pickups = {for (final z in starts) z.id: <String, int>{}};
+  final unseated = <String, int>{};
+  Zone? lastStart;
+  for (final z in zones) {
+    if (z.isStart) {
+      lastStart = z;
+      continue;
+    }
+    final mine = riders.where((b) => b.zone.name == z.name);
+    final stops = {...z.stops, ...mine.map((b) => b.stop)};
+    final first = lastStart ?? starts.firstOrNull;
+    final order = [?first, ...starts.where((s) => s != first)];
+    for (final stop in stops) {
+      var left = mine.where((b) => b.stop == stop).length;
+      for (final s in order) {
+        final take = min(left, free[s.id]!);
+        if (take == 0) continue;
+        free[s.id] = free[s.id]! - take;
+        pickups[s.id]![stop] = (pickups[s.id]![stop] ?? 0) + take;
+        left -= take;
+      }
+      if (left > 0) unseated[stop] = left;
+    }
+  }
+  return (pickups: pickups, unseated: unseated);
+}
+
 final weeklyReportProvider = Provider<WeeklyReport>((ref) {
   final weekStart = bookableWeek(ref.watch(clockProvider)());
   final fleet = ref.watch(dayFleetProvider);
