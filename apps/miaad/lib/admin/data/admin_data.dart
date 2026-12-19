@@ -210,18 +210,6 @@ class AdminBooking {
 
   /// Price snapshot taken when the booking was made.
   final num price;
-
-  AdminBooking withReturn(ReturnTime t) => AdminBooking(
-    id: id,
-    studentName: studentName,
-    phone: phone,
-    date: date,
-    zone: zone,
-    stop: stop,
-    returnTime: t,
-    method: method,
-    price: price,
-  );
 }
 
 const _firstNames = ['أحمد', 'محمد', 'مريم', 'يوسف', 'سارة', 'عمر', 'نور', 'خالد', 'هبة', 'مصطفى', 'آية', 'كريم'];

@@ -113,16 +113,6 @@ class StudentRow {
 
   /// Booked days from today on.
   final int upcoming;
-
-  StudentRow withActive(bool value) => StudentRow(
-    id: id,
-    name: name,
-    phone: phone,
-    university: university,
-    active: value,
-    joined: joined,
-    upcoming: upcoming,
-  );
 }
 
 const tripIssueKinds = ['العربية اتأخرت', 'عطل في العربية', 'مشكلة مع راكب', 'حاجة تانية'];

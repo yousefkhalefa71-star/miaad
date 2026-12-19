@@ -11,7 +11,7 @@
 | `apps/miaad` | **التطبيق الواحد** (Android / iPhone / ويب): الطالب والإدارة. الدخول برقم الموبايل، والرقم المسجّل كموظف بيفتح شاشات الإدارة حسب دوره |
 
 ## التشغيل
-Flutter 3.50.1 مثبّت في `C:\Users\Youssef.Mohamed\dev\flutter` (مش مضاف للـPATH).
+Flutter 3.50.2 (نفس نسخة الـCI) مثبّت في `C:\Users\Youssef.Mohamed\dev\flutter` (مش مضاف للـPATH).
 
 ```powershell
 $flutter = "C:\Users\Youssef.Mohamed\dev\flutter\bin\flutter.bat"
@@ -20,9 +20,8 @@ cd apps\miaad; & $flutter run -d chrome   # الطالب والإدارة في �
 
 الاختبارات: `flutter test` داخل `packages/miaad_core` و`apps/miaad`.
 
-في النسخة التجريبية: أي رقم = طالب، وأرقام الموظفين التجريبية ظاهرة في شاشة الدخول (مثلًا `010 0000 0001` مالك، `010 0000 0004` مساعد)، وأي ٦ أرقام كود.
+من غير ملف `supabase.env.json` التطبيق بيشتغل على بيانات تجريبية في الذاكرة.
 
 ## الحالة
-- التطبيق شغال على **بيانات تجريبية في الذاكرة** مشتركة بين الطالب والإدارة — لسه مش متوصل بـSupabase.
-- ملف قاعدة البيانات اتجرّب على Postgres 16 ونجح (`supabase/tests/`)، لسه ماتشغّلش على Supabase نفسه.
-- Android على موبايل/محاكي محتاج Android Studio؛ iPhone محتاج بناء على Mac (خدمة سحابية).
+- متوصل بـSupabase، والويب بيتنشر على GitHub Pages، والأندرويد بيتبني على GitHub Releases (الـworkflows في `.github/workflows`).
+- الحالة بالتفصيل وإيه اللي جاي في `docs/roadmap.md`.

@@ -25,7 +25,6 @@ SupabaseBookingRepository? _liveRepo(Ref ref) => switch (ref.read(repositoryProv
 enum RefundReason {
   studentCancelBeforeCutoff('student_cancel_before_cutoff', 'الطالب لغى قبل القفل', policy: true),
   companyCancelled('company_cancelled', 'رحلة اتلغت من عندنا', policy: true),
-  seatResold('seat_resold', 'الكرسي اتباع من قايمة الانتظار', policy: true),
   exception('exception', 'استثناء', policy: false);
 
   const RefundReason(this.wire, this.label, {required this.policy});
